@@ -2,7 +2,7 @@
 
 > 版本：**v1.0** ｜ 日期：2026-12-17 ｜ 状态：**可落地执行**  
 > 追踪基线：**PRD v0.1（需求定稿）** ｜ 权威来源：`docs/PRD.md`  
-> 项目目录：`WangCai.FaPiao.Batch.Printing` ｜ 产品英文名：`WangCai.FaPiao.Batch.Print`  
+> 仓库：`wangcai-fapiao-batch-print`（GitHub）  
 > 时间基准：**T0 = 项目启动日**，全篇以相对周次 **W1~W16** 表示  
 > 配套渲染版：`docs/DEV_PLAN.html`（与本文内容一一对应，TC 编号一致）
 

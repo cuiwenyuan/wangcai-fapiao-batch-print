@@ -1,8 +1,7 @@
 # 旺财发票打印助手 · 产品需求文档（PRD）
 
 > 版本：**v0.1** ｜ 日期：2026-12-17 ｜ 状态：**需求定稿，可进入原型/编码**  
-> 项目目录：`WangCai.FaPiao.Batch.Printing`  
-> 产品英文名：`WangCai.FaPiao.Batch.Print`  
+> 仓库：`wangcai-fapiao-batch-print`（GitHub）
 > 建议 GitHub 仓库：`https://github.com/cuiwenyuan/wangcai-fapiao-batch-print`（已核实未占用）  
 > 一句话定位：**文件不出本机 · 打开即用 · 单文件 HTML 可本地 / 局域网 / 互联网三档部署的中国数电发票（含火车票发票）批量合并打印工具。**  
 > **适用范围：仅中国内地数电发票（全面数字化电子发票，含铁路电子客票发票〔火车票发票〕），不支持其他国家或地区的发票 / 收据 / 税务凭证体系，也不面向广义财务票据（收据、工资表、领料单等非发票凭证）。**
@@ -340,15 +339,15 @@
 ### 11.1 命名原则
 
 - **品牌与品类一致**：保留「旺财 / WangCai」+「发票 / FaPiao」+「批量打印 / Batch Print」；
-- **英文名采用点分 PascalCase**：`WangCai.FaPiao.Batch.Print`，与项目目录 `WangCai.FaPiao.Batch.Printing` 呼应；
-- **非 .NET 项目**：这是单文件 HTML 网页工具，因此英文名**不带 `DotNet.` 前缀**（将来若做 .NET 局域网配套服务，再按规范命名为 `DotNet.WangCai.FaPiao.Batch.Print`）；
+- **英文名即 GitHub 仓库名**：`wangcai-fapiao-batch-print`；
+- **非 .NET 项目**：这是单文件 HTML 网页工具，无需 .NET 类命名规范（将来若做 .NET 局域网配套服务，再另行命名）；
 - **仓库 URL 友好**：GitHub 仓库名用小写连字符，符合 GitHub URL 惯例，便于口述与传播。
 
 ### 11.2 定稿方案
 
 | 项 | 定稿值 | 说明 |
 | --- | --- | --- |
-| **产品英文名** | **`WangCai.FaPiao.Batch.Print`** | 用户指定；点分 PascalCase，与本地目录呼应；副标题可用 *Local-first batch printing for Chinese digital invoices incl. railway e-tickets (A4, privacy-first, single-file HTML)* |
+| **产品英文名（GitHub 仓库）** | **`wangcai-fapiao-batch-print`** | 已建库；副标题可用 *Local-first batch printing for Chinese digital invoices incl. railway e-tickets (A4, privacy-first, single-file HTML)* |
 | **GitHub 仓库名（URL）** | **`wangcai-fapiao-batch-print`** | `https://github.com/cuiwenyuan/wangcai-fapiao-batch-print`；已核实当前为 404，**未被占用** |
 | **GitHub Pages** | `https://cuiwenyuan.github.io/wangcai-fapiao-batch-print/` | 静态托管零外发演示站，与 §8 互联网档一致 |
 | **单文件产物名** | `wangcai-fapiao-batch-print-lite.html` / `-standard.html` / `-pro.html` | 与子版本一一对应 |
