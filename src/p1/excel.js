@@ -33,12 +33,15 @@
         r.isTrain ? ('铁路电子客票' + (r.train ? '/' + r.train : '')) : (r.isRide ? '打车发票' : '增值税数电票'),
         flags && flags[i] && flags[i].duplicate ? '重复' : '正常'];
     });
-    var catMap = {};
+    var catMap = {}, catCount = {};
     records.forEach(function (r) {
       var k = r.isTrain ? '交通-铁路' : (r.isRide ? '交通-打车' : '其他');
       catMap[k] = (catMap[k] || 0) + (r.amount || 0);
+      catCount[k] = (catCount[k] || 0) + 1;
     });
-    var cats = Object.keys(catMap).map(function (k) { return [k, Number(catMap[k].toFixed(2)), records.length]; });
+    var cats = Object.keys(catMap).map(function (k) {
+      return [k, Number(catMap[k].toFixed(2)), catCount[k] || 0];
+    });
     var dups = [];
     if (flags) flags.forEach(function (f, i) {
       if (f.duplicate) dups.push([i + 1, records[i].number || '', records[i].amount == null ? '' : records[i].amount,
@@ -52,7 +55,7 @@
       '<Row>' + ['序号', '开票日期', '发票号码', '销方', '金额', '类别', '查重'].map(function (h) { return cell(h, false); }).join('') + '</Row>' +
       detail.map(function (r) { return '<Row>' + r.map(function (v, i) { return cell(v, i === 4); }).join('') + '</Row>'; }).join('') +
       '</Table></Worksheet>' +
-      sheet('费用分类汇总', ['类别', '金额合计', '票数'], cats, [1]) +
+      sheet('费用分类汇总', ['类别', '金额合计', '票数'], cats, [1, 2]) +
       sheet('查重核查表', ['序号', '发票号码', '金额', '说明'], dups, [2]) +
       '</Workbook>';
   }

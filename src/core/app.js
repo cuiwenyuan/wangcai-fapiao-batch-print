@@ -7,6 +7,8 @@
   var files = [];        /* [{uid,name,bytes:Uint8Array,size,record,flag}] */
   var mergedBytes = null; /* 最近一次拼版结果 */
   var previewUrl = null;
+  var importQueue = Promise.resolve();
+  var buildPromise = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -21,6 +23,18 @@
     var d = document.createElement('div');
     d.textContent = '⚠ ' + msg;
     box.appendChild(d);
+  }
+
+  /* 作废最近拼版结果与预览（文件/选项/排序/清空变化后调用，避免下载/打印旧 PDF） */
+  function invalidateMerged() {
+    mergedBytes = null;
+    if (previewUrl) {
+      try { URL.revokeObjectURL(previewUrl); } catch (e) {}
+      previewUrl = null;
+    }
+    var box = $('preview-box'), frame = $('preview-frame');
+    if (box) box.hidden = true;
+    if (frame) frame.removeAttribute('src');
   }
 
   function renderList() {
@@ -57,37 +71,49 @@
     files.forEach(function (f) {
       var name = (f.name || '').toLowerCase();
       if (/\.pdf$/.test(name)) pages += (f.record && f.record.pageCount) || 1;
-      else if (/\.(png|jpe?g|webp|heic)$/i.test(name) && WCF.FEATURES.formats) pages += 1;
+      else if (/\.(png|jpe?g|webp|heic)$/.test(name) && WCF.FEATURES.formats) pages += 1;
     });
     var o = collectOpts();
     var sheets = WCF.Layout.estimateSheets({ totalPages: pages, rows: o.rows, cols: o.cols, dup: o.dup });
     el.innerHTML = '预计 <b>' + sheets + '</b> 张 ' + (o.paper || 'A4');
   }
 
-  async function onFiles(incoming) {
+  function onFiles(incoming) {
+    importQueue = importQueue.then(function () { return handleFiles(incoming); })
+      .catch(function (e) { addError('导入失败：' + ((e && e.message) || e)); });
+    return importQueue;
+  }
+
+  async function handleFiles(incoming) {
+    var added = [];
     for (var i = 0; i < incoming.length; i++) {
       var f = incoming[i];
       try {
         var buf = await f.arrayBuffer();
         var bytes = new Uint8Array(buf);
         var rec = { name: f.name, size: f.size, pageCount: 1 };
-        files.push({ uid: WCF.uid(), name: f.name, bytes: bytes, size: f.size, record: rec, file: f });
+        var item = { uid: WCF.uid(), name: f.name, bytes: bytes, size: f.size, record: rec, file: f };
+        files.push(item);
+        added.push(item);
       } catch (e) {
         addError(f.name + '：读取失败 ' + e.message);
       }
     }
-    await extractAll();
+    if (!added.length) return;
+    invalidateMerged();
+    renderList();
+    setStatus('正在识别 ' + added.length + ' 个文件…');
+    await extractFiles(added);
     recomputeDuplicates();
     renderList();
     setStatus(files.length + ' 个文件已就绪');
   }
 
-  async function extractAll() {
-    if (!WCF.FEATURES.extract || !WCF.Extract) return;   /* Lite 不做识别 */
-    var pdfjs = global.pdfjsLib;
-    for (var i = 0; i < files.length; i++) {
-      var f = files[i];
-      var lower = f.name.toLowerCase();
+  /* 仅处理本批新增文件，避免每次导入都全量重跑识别/重复报错 */
+  async function extractFiles(list) {
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i];
+      var lower = (f.name || '').toLowerCase();
       if (/\.ofd$/.test(lower)) {
         addError(f.name + '：OFD 为版式文件，暂仅支持识别入账；请从税务系统另存为 PDF 打印件后再拼版。');
         f.record.ofdOnly = true;
@@ -97,20 +123,24 @@
           var rec = WCF.Formats.xmlToRecord(text);
           rec.name = f.name; rec.size = f.size; rec.pageCount = 1;
           f.record = rec;
-        } catch (e) {}
-      } else if (pdfjs) {
-        try {
-          var doc = await pdfjs.getDocument({ data: f.bytes.slice(0) }).promise;
-          f.record.pageCount = doc.numPages;
-          var page = await doc.getPage(1);
-          var tc = await page.getTextContent();
-          var text = tc.items.map(function (it) { return it.str; }).join(' ');
-          var rec2 = WCF.Extract.parseText(text);
-          rec2.name = f.name; rec2.size = f.size; rec2.pageCount = doc.numPages;
-          f.record = rec2;
         } catch (e) {
-          /* 无文本层 / 加密 / 损坏：保留基础信息，清单不阻断拼版 */
-          f.record.noText = true;
+          addError(f.name + '：XML 解析失败 ' + ((e && e.message) || e));
+        }
+      } else if (/\.pdf$/.test(lower) && WCF.PdfText) {
+        if (WCF.FEATURES.extract && WCF.Extract) {
+          try {
+            var info = await WCF.PdfText.inspect(f.bytes);
+            var rec2 = WCF.Extract.parseText(info.text);
+            rec2.name = f.name; rec2.size = f.size; rec2.pageCount = info.pageCount || 1;
+            f.record = rec2;
+          } catch (e) {
+            /* 无文本层 / 加密 / 损坏：保留基础信息，清单不阻断拼版 */
+            f.record.noText = true;
+          }
+        } else {
+          /* Lite 不做识别，但仍统计页数供列表与预计张数使用 */
+          try { f.record.pageCount = (await WCF.PdfText.countPages(f.bytes)) || 1; }
+          catch (e) { f.record.noText = true; }
         }
       }
     }
@@ -123,7 +153,7 @@
       if (files[i].uid === uid) { removed = files.splice(i, 1)[0]; break; }
     }
     if (!removed) return;
-    mergedBytes = null;
+    invalidateMerged();
     recomputeDuplicates();
     renderList();
     setStatus('已删除 ' + removed.name + '，剩余 ' + files.length + ' 个文件');
@@ -135,34 +165,64 @@
     files.forEach(function (f, i) { f.flag = flags[i]; });
   }
 
+  function numberFrom(id, fallback) {
+    var el = $(id);
+    if (!el) return fallback;
+    var v = parseFloat(el.value);
+    return isFinite(v) ? v : fallback;
+  }
+
+  function intFrom(id, fallback) {
+    var el = $(id);
+    if (!el) return fallback;
+    var v = parseInt(el.value, 10);
+    return isFinite(v) ? v : fallback;
+  }
+
   function collectOpts() {
-    var preset = $('preset').value;
+    var presetEl = $('preset');
+    var preset = presetEl ? presetEl.value : '2';
     var rows, cols;
     if (preset === 'custom') {
-      rows = parseInt($('rows').value, 10) || 1;
-      cols = parseInt($('cols').value, 10) || 1;
+      rows = Math.max(1, intFrom('rows', 1));
+      cols = Math.max(1, intFrom('cols', 1));
     } else {
       var p = WCF.PRESETS[preset] || WCF.PRESETS['2'];
       rows = p.rows; cols = p.cols;
     }
+    var dupEl = $('dup');
     return {
       rows: rows, cols: cols,
-      paper: $('paper').value, orientation: $('orientation').value,
-      marginMm: parseFloat($('marginMm').value),
-      gapMm: parseFloat($('gapMm').value),
-      topOffsetPt: parseFloat($('topOffsetPt').value),
-      cropLines: $('cropLines').checked, numbering: $('numbering').checked,
-      duplex: $('dup').checked, gray: $('gray').checked,
-      dup: WCF.FEATURES.pro && $('dup').checked,
-      autoCrop: $('autoCrop') ? $('autoCrop').checked : false,
+      paper: $('paper') ? $('paper').value : 'A4',
+      orientation: $('orientation') ? $('orientation').value : 'portrait',
+      marginMm: numberFrom('marginMm', 5),
+      gapMm: numberFrom('gapMm', 2),
+      topOffsetPt: numberFrom('topOffsetPt', 20),
+      cropLines: !!($('cropLines') && $('cropLines').checked),
+      numbering: !!($('numbering') && $('numbering').checked),
+      dup: !!(WCF.FEATURES.pro && dupEl && dupEl.checked),
+      autoCrop: !!($('autoCrop') && $('autoCrop').checked),
       fitMode: $('fitMode') ? $('fitMode').value : 'contain'
     };
   }
 
-  function pdfDocs() {
-    /* 只对 PDF 做矢量拼版；OFD/XML 仅用于识别入账，需从税务系统另存 PDF 打印件后再拼版 */
-    return files.filter(function (f) { return /\.pdf$/i.test(f.name); })
-      .map(function (f) { return { bytes: f.bytes, name: f.name, boxes: f.boxes }; });
+  /* 按文件当前顺序生成拼版输入：PDF 与图片都保留顺序，避免排序后图片总被排到末尾 */
+  async function collectInputDocs() {
+    var docs = [];
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i], lower = (f.name || '').toLowerCase();
+      if (/\.pdf$/.test(lower)) {
+        docs.push({ bytes: f.bytes, name: f.name, boxes: f.boxes });
+      } else if (/\.(png|jpe?g|webp|heic)$/.test(lower) && WCF.FEATURES.formats && WCF.Formats && global.PDFLib) {
+        try {
+          var imgPdf = await WCF.Formats.imagesToPdf([f.file || f]);
+          docs.push({ bytes: imgPdf, name: f.name });
+        } catch (e) {
+          addError(f.name + '：图片转 PDF 失败 ' + ((e && e.message) || e));
+        }
+      }
+    }
+    return docs;
   }
 
   /* 确保需要裁边的 PDF 都有内容框（幂等，检测一次后缓存）。
@@ -179,22 +239,19 @@
     }
   }
 
-  async function build() {
+  function build() {
+    if (buildPromise) return buildPromise;
+    buildPromise = doBuild().then(function (v) { buildPromise = null; return v; },
+      function (e) { buildPromise = null; throw e; });
+    return buildPromise;
+  }
+
+  async function doBuild() {
     if (!files.length) { setStatus('请先导入发票文件', true); return null; }
-    setStatus('正在拼版…');
     var opts = collectOpts();
     await ensureBoxes();
-    var docs = pdfDocs();
-    /* 图片先转成 PDF 再进入拼版（放在空 PDF 检查之前，纯图片批次也能拼版） */
-    var imgDocs = files.filter(function (f) { return /\.(png|jpe?g|webp|heic)$/i.test(f.name); });
-    if (WCF.FEATURES.formats && imgDocs.length && WCF.Formats && global.PDFLib) {
-      try {
-        var imgPdf = await WCF.Formats.imagesToPdf(imgDocs.map(function (f) { return f.file; }));
-        docs.push({ bytes: imgPdf, name: '图片' });
-      } catch (e) {
-        addError('图片转 PDF 失败：' + e.message);
-      }
-    }
+    setStatus('正在拼版…');
+    var docs = await collectInputDocs();
     if (!docs.length) {
       setStatus('没有可拼版的 PDF：OFD/XML 仅识别入账，请从税务系统另存 PDF 打印件后再拼版', true);
       return null;
@@ -221,17 +278,21 @@
 
   function bindPreset() {
     var sel = $('preset'), rows = $('rows'), cols = $('cols');
-    if (!sel) return;
+    if (!sel || !rows || !cols) return;
+    function layoutChanged() { invalidateMerged(); updateEstimate(); }
     sel.addEventListener('change', function () {
-      if (sel.value === 'custom') { updateEstimate(); return; }
+      if (sel.value === 'custom') { layoutChanged(); return; }
       var p = WCF.PRESETS[sel.value];
       if (p) { rows.value = p.rows; cols.value = p.cols; }
-      updateEstimate();
+      layoutChanged();
     });
-    rows.addEventListener('input', updateEstimate);
-    cols.addEventListener('input', updateEstimate);
-    $('paper') && $('paper').addEventListener('change', updateEstimate);
-    $('dup') && $('dup').addEventListener('change', updateEstimate);
+    rows.addEventListener('input', layoutChanged);
+    cols.addEventListener('input', layoutChanged);
+    ['paper', 'orientation', 'marginMm', 'gapMm', 'topOffsetPt', 'fitMode', 'dup',
+      'autoCrop', 'cropLines', 'numbering'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('change', layoutChanged);
+    });
   }
 
   function bindFinancial() {
@@ -243,18 +304,33 @@
       WCF.Excel.download(files.map(function (f) { return f.record; }),
         files.map(function (f) { return f.flag; }));
     });
-    /* 排序：下拉选择即触发，无需单独按钮 */
+    /* 排序：下拉选择即触发；按记录字段排序（文件对象本身只有 name，date/amount 在 record 内） */
     $('sort-key') && $('sort-key').addEventListener('change', function () {
-      files = WCF.SortRename.sort(files, this.value || 'date');
-      recomputeDuplicates(); renderList();
+      var key = this.value || 'date';
+      var wrapped = files.map(function (f) {
+        var r = f.record || {};
+        return { __file: f, date: r.date, amount: r.amount, name: f.name };
+      });
+      files = WCF.SortRename.sort(wrapped, key).map(function (x) { return x.__file; });
+      invalidateMerged();
+      recomputeDuplicates();
+      renderList();
     });
     $('btn-reimburse') && $('btn-reimburse').addEventListener('click', async function () {
-      var key = $('reimburse-tpl') ? $('reimburse-tpl').value : 'expense';
-      var data = WCF.Reimburse.buildRows(files.map(function (f) { return f.record; }), key);
-      var pdf = await WCF.Reimburse.toPdf(data);
-      var docs = pdfDocs().concat([{ bytes: pdf, name: '报销单' }]);
-      mergedBytes = await WCF.PdfEngine.merge(docs, collectOpts());
-      showPreview(mergedBytes);
+      if (!files.length) { setStatus('请先导入发票文件', true); return; }
+      try {
+        setStatus('正在生成报销单…');
+        var key = $('reimburse-tpl') ? $('reimburse-tpl').value : 'expense';
+        var data = WCF.Reimburse.buildRows(files.map(function (f) { return f.record; }), key);
+        var pdf = await WCF.Reimburse.toPdf(data);
+        await ensureBoxes();
+        var docs = (await collectInputDocs()).concat([{ bytes: pdf, name: '报销单' }]);
+        mergedBytes = await WCF.PdfEngine.merge(docs, collectOpts());
+        showPreview(mergedBytes);
+        setStatus('报销单已生成 · ' + WCF.fmtSize(mergedBytes.length));
+      } catch (e) {
+        setStatus('生成报销单失败：' + e.message, true);
+      }
     });
   }
 
@@ -274,8 +350,12 @@
       if (btn) removeFile(btn.getAttribute('data-uid'));
     });
     $('btn-clear').addEventListener('click', function () {
-      files = []; mergedBytes = null; renderList(); setStatus('已清空');
-      WCF.Privacy.reset();
+      files = [];
+      invalidateMerged();
+      var errBox = $('error-list');
+      if (errBox) errBox.textContent = '';
+      renderList();
+      setStatus('已清空');
     });
     $('btn-preview').addEventListener('click', async function () {
       var b = await build(); if (b) showPreview(b);

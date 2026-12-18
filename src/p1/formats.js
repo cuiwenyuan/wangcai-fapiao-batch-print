@@ -6,6 +6,9 @@
 
   function xmlToRecord(xml) {
     var doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) {
+      throw new Error('XML 格式错误');
+    }
     function pick(tags) {
       for (var i = 0; i < tags.length; i++) {
         var nodes = doc.getElementsByTagName(tags[i]);
@@ -45,6 +48,7 @@
         var canvas = document.createElement('canvas');
         canvas.width = bitmap.width; canvas.height = bitmap.height;
         canvas.getContext('2d').drawImage(bitmap, 0, 0);
+        if (bitmap.close) bitmap.close();
         var dataUrl = canvas.toDataURL('image/png');
         var bin = atob(dataUrl.split(',')[1]);
         var arr = new Uint8Array(bin.length);

@@ -1,6 +1,6 @@
 /* 内容边界检测（FR-02 自动裁边）
  * 主路径：纯 pdf-lib 解析内容流坐标（WCF.PdfBox），不依赖 pdf.js / canvas / worker，Lite 可用。
- * 兜底：pdf.js 离屏 canvas 渲染扫描非白像素（Standard/Pro 有 pdf.js 时）。 */
+ * 兜底：若环境额外提供 pdf.js，则同一文档只加载一次并复用渲染（不再逐页重载整份 PDF）。 */
 (function (global) {
   'use strict';
   var WCF = global.WCF || (global.WCF = {});
@@ -31,26 +31,38 @@
     };
   }
 
-  /* canvas 兜底检测单页（仅 Standard/Pro 有 pdf.js 时） */
-  async function detectByCanvas(bytes, pageNum, renderScale) {
-    var pdfjs = global.pdfjsLib;
-    if (!pdfjs) return null;
+  /* 用已加载的 pdf.js 文档渲染单页并扫描（复用文档，避免逐页重新 getDocument） */
+  async function detectPageByCanvas(pdoc, pageNum, renderScale) {
+    if (!pdoc || typeof document === 'undefined') return null;
     try {
-      var doc = await pdfjs.getDocument({ data: bytes.slice(0) }).promise;
-      var page = await doc.getPage(pageNum || 1);
+      var page = await pdoc.getPage(pageNum || 1);
       var vp = page.getViewport({ scale: renderScale || 1.5 });
       var canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.floor(vp.width));
       canvas.height = Math.max(1, Math.floor(vp.height));
       var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
-      var box = scanBox(ctx.getImageData(0, 0, canvas.width, canvas.height));
-      if (doc.destroy) doc.destroy();
-      return box;
+      return scanBox(ctx.getImageData(0, 0, canvas.width, canvas.height));
     } catch (e) {
       return null;
+    }
+  }
+
+  /* canvas 兜底检测单页（独立调用入口；仅环境有 pdf.js 时生效） */
+  async function detectByCanvas(bytes, pageNum, renderScale) {
+    var pdfjs = global.pdfjsLib;
+    if (!pdfjs) return null;
+    var pdoc = null;
+    try {
+      pdoc = await pdfjs.getDocument({ data: bytes.slice(0) }).promise;
+      return await detectPageByCanvas(pdoc, pageNum, renderScale);
+    } catch (e) {
+      return null;
+    } finally {
+      if (pdoc && pdoc.destroy) pdoc.destroy();
     }
   }
 
@@ -61,25 +73,22 @@
 
   /**
    * 检测一份 PDF 每一页的内容框（主入口）。
-   * 返回数组 boxes[i]（归一化框或 null）。优先 pdf-lib，失败再 canvas 兜底。
+   * 返回数组 boxes[i]（归一化框或 null）。优先 pdf-lib，失败再 canvas 兜底（如有 pdf.js）。
    * @param {Uint8Array} bytes
    * @returns {Promise<Array>}
    */
   async function detectAll(bytes) {
-    var boxes = [], usePdfBox = !!(global.PDFLib && WCF.PdfBox && WCF.PdfBox.detectFromDoc);
-    var doc = null;
-    if (usePdfBox) {
-      try { doc = await global.PDFLib.PDFDocument.load(bytes.slice(0)); }
+    var boxes = [], doc = null, pdoc = null;
+    if (global.PDFLib && WCF.PdfBox && WCF.PdfBox.detectFromDoc) {
+      try { doc = await global.PDFLib.PDFDocument.load(bytes); }
       catch (e) { doc = null; }
     }
     var pageCount = doc ? doc.getPageCount() : 0;
     if (!pageCount) {
-      /* pdf-lib 加载失败或不可用时，尝试从 pdf.js 取页数 */
       if (!global.pdfjsLib) return [];
       try {
-        var pdoc = await global.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+        pdoc = await global.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
         pageCount = pdoc.numPages;
-        if (pdoc.destroy) pdoc.destroy();
       } catch (e) { return []; }
     }
     for (var pn = 1; pn <= pageCount; pn++) {
@@ -87,10 +96,17 @@
       if (doc) {
         try { box = await WCF.PdfBox.detectFromDoc(doc, pn); } catch (e) { box = null; }
       }
-      if (!sane(box)) box = await detectByCanvas(bytes, pn, 1.2);
+      if (!sane(box) && global.pdfjsLib) {
+        if (!pdoc) {
+          try { pdoc = await global.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise; }
+          catch (e) { pdoc = null; }
+        }
+        if (pdoc) box = await detectPageByCanvas(pdoc, pn, 1.2);
+      }
       if (!sane(box)) box = null; /* 整页 */
       boxes.push(box);
     }
+    if (pdoc && pdoc.destroy) pdoc.destroy();
     return boxes;
   }
 

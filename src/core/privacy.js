@@ -33,21 +33,22 @@
       };
       void origFetch;
     }
-    /* XMLHttpRequest */
+    /* XMLHttpRequest：与 fetch 一致，记录并阻断外发 */
     if (global.XMLHttpRequest) {
       var XHR = global.XMLHttpRequest;
-      var origOpen = XHR.prototype.open;
       XHR.prototype.open = function (method, url) {
         log('outbound', 'XMLHttpRequest.open', String(method) + ' ' + String(url));
-        return origOpen.apply(this, arguments);
+        throw new Error('WCF: 外发请求已被隐私层拦截');
       };
     }
     /* sendBeacon */
     if (global.navigator && typeof global.navigator.sendBeacon === 'function') {
-      global.navigator.sendBeacon = function (url) {
-        log('outbound', 'sendBeacon', String(url));
-        return false;
-      };
+      try {
+        global.navigator.sendBeacon = function (url) {
+          log('outbound', 'sendBeacon', String(url));
+          return false;
+        };
+      } catch (e) { /* 只读属性等环境限制 */ }
     }
     /* WebSocket */
     if (global.WebSocket) {
@@ -66,18 +67,31 @@
       };
     }
 
-    /* 存储写入监控（仅计数，不阻断配置类偏好；票据内容由业务层保证不写入） */
+    /* 存储写入监控（仅计数，不阻断配置类偏好；票据内容由业务层保证不写入）。
+       优先包装 Storage.prototype：直接给 localStorage 实例赋值在浏览器里会变成存储项而非方法覆盖。 */
     ['localStorage', 'sessionStorage'].forEach(function (key) {
       var store = global[key];
-      if (store && store.setItem) {
-        var origSet = store.setItem;
-        try {
-          store.setItem = function (k, v) {
-            if (String(k).indexOf('wcf.invoice') === 0) state.storageWrites++;
-            return origSet.apply(this, arguments);
-          };
-        } catch (e) { /* 跨域受限时忽略 */ }
-      }
+      if (!store || !store.setItem) return;
+      try {
+        var proto = global.Storage && global.Storage.prototype;
+        var origSet = proto && typeof proto.setItem === 'function' ? proto.setItem : store.setItem;
+        if (!origSet) return;
+        var patched = function (k, v) {
+          if (String(k).indexOf('wcf.invoice') === 0) {
+            state.storageWrites++;
+            renderPanel();
+          }
+          return origSet.apply(this, arguments);
+        };
+        if (proto && typeof proto.setItem === 'function') {
+          if (!proto.__wcfStoragePatched) {
+            proto.setItem = patched;
+            proto.__wcfStoragePatched = true;
+          }
+        } else {
+          store.setItem = patched;
+        }
+      } catch (e) { /* 跨域受限时忽略 */ }
     });
   }
 

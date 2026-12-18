@@ -24,19 +24,11 @@ sub writef {
 
 my $shell = slurp('src/ui/shell.html');
 my $css   = slurp('src/ui/style.css');
-my $pdfjs = (-f "$ROOT/.build/vendor/pdf.min.js") ? slurp('.build/vendor/pdf.min.js') : '';
-my $pdfworker = (-f "$ROOT/.build/vendor/pdf.worker.min.js") ? slurp('.build/vendor/pdf.worker.min.js') : '';
 my $pdflib = slurp('.build/vendor/pdf-lib.min.js');
 
-# pdf.js worker 以 Blob URL 内联（CSP 放行 worker-src blob:），保证 file:// 下文本提取可用
-my $pdfjs_boot = '';
-if ($pdfjs && $pdfworker) {
-    # 用 JSON 编码把 worker 源码放进 JS 字符串字面量
-    my $w = $pdfworker;
-    $w =~ s/\\/\\\\/g; $w =~ s/"/\\"/g; $w =~ s/\n/\\n/g; $w =~ s/\r/\\r/g;
-    $w =~ s{</script}{<\\/script}gi;   # 防止内联脚本被提前闭合
-    $pdfjs_boot = "window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([\"$w\"],{type:'text/javascript'}));";
-}
+# 文本提取改为纯 pdf-lib（core/pdftext.js），不再内联 pdf.js 与 worker：
+# 此前 Standard/Pro 各内联约 1.4MB 的 pdf.min.js + pdf.worker.min.js，仅用于 getTextContent，
+# 剔除后两档体积从 ~2.0MB 降到 ~0.6MB（>50%），同时免去 worker 启动/拷贝开销。
 
 # 各版本内联的模块与 feature flag
 # limits：版本限制（单文件 MB / 单批份数），按档注入 util.js 与界面提示
@@ -47,7 +39,7 @@ my %EDITIONS = (
         features => { extract => 0, formats => 0, pro => 0 },
         limits => { mb => 2, files => 20 },
         extra_html => '',
-        js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/contentbox.js core/pdfengine.js core/export.js core/app.js)],
+        js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js core/app.js)],
         libs => ['pdf-lib'],
         size_limit => 2 * 1024 * 1024,
     },
@@ -64,14 +56,17 @@ my %EDITIONS = (
     <button type="button" id="btn-excel" class="btn">财务三表 Excel</button>
     <span class="sel-label">排序</span>
     <select id="sort-key"><option value="date">按日期</option><option value="amount">按金额</option><option value="name">按文件名</option></select>
+    <span class="sel-label">报销单模板</span>
+    <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
+    <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
   </div>
   <p class="hint">信息提取覆盖金额/号码/日期/销方；火车票发票额外识别乘车人、车次、行程、票价。扫描件无文本层者不做识别，可直接拼版。</p>
 </div>
 HTML
-        js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/contentbox.js core/pdfengine.js core/export.js
-                  p1/extract.js p1/dedup.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js
+        js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
+                  p1/extract.js p1/dedup.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js p1/reimburse.js
                   core/app.js)],
-        libs => ['pdfjs', 'pdf-lib'],
+        libs => ['pdf-lib'],
         size_limit => 5 * 1024 * 1024,
     },
     pro => {
@@ -94,10 +89,10 @@ HTML
   <p class="hint">Pro：一式两份、自动裁边、OFD/HEIC 扩展、报销单与发票合并打印。OFD 走页面图像路线，不保留文字层与签章。</p>
 </div>
 HTML
-        js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/contentbox.js core/pdfengine.js core/export.js
+        js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
                   p1/extract.js p1/dedup.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js p1/reimburse.js
                   core/app.js)],
-        libs => ['pdfjs', 'pdf-lib'],
+        libs => ['pdf-lib'],
         size_limit => 10 * 1024 * 1024,
     },
 );
@@ -106,19 +101,21 @@ my @lines;
 for my $ed (qw(lite standard pro)) {
     my $e = $EDITIONS{$ed};
     my $features_js = 'window.__WCF_FEATURES__=' . json_bool($e->{features}) . ';'
-        . 'window.__WCF_LIMITS__=' . json_limits($e->{limits}) . ';';
-    my $safe_pdfjs  = $pdfjs;  $safe_pdfjs  =~ s{</script}{<\\/script}gi;
+        . 'window.__WCF_LIMITS__=' . json_limits($e->{limits}) . ';'
+        . 'window.__WCF_ALLOWED_EXTS__=' . json_str($e->{accept}) . ';';
     my $safe_pdflib = $pdflib; $safe_pdflib =~ s{</script}{<\\/script}gi;
     my $lib_js = '';
-    if (grep { $_ eq 'pdfjs' } @{$e->{libs}}) {
-        $lib_js .= $safe_pdfjs . "\n" . $pdfjs_boot . "\n";
-    }
     $lib_js .= $safe_pdflib . "\n" if grep { $_ eq 'pdf-lib' } @{$e->{libs}};
     my $app_js = "/* __WCF_APP_CODE_START__ */\n" . $features_js . "\n";
     for my $m (@{$e->{js}}) { $app_js .= "/* ==== $m ==== */\n" . slurp("src/$m") . "\n"; }
     $app_js .= "/* __WCF_APP_CODE_END__ */\n";
 
-    my $html = $shell;
+    my $ed_shell = $shell;
+    if (!$e->{features}{pro}) {
+        # 一式两份为 Pro 能力：其他档移除控件，避免界面出现无效勾选框
+        $ed_shell =~ s/[ \t]*<label><input type="checkbox" id="dup"> 一式两份<\/label>\r?\n//;
+    }
+    my $html = $ed_shell;
     $html =~ s{/\*__WCF_CSS__\*/}{$css};
     $html =~ s{/\*__WCF_JS__\*/}{$lib_js\n$app_js};
     $html =~ s{<!--__WCF_EXTRA_PANELS__-->}{$e->{extra_html}}g;
@@ -142,6 +139,12 @@ sub json_bool {
     my ($f) = @_;
     my @parts = map { "\"$_\":" . ($f->{$_} ? 'true' : 'false') } sort keys %$f;
     return '{' . join(',', @parts) . '}';
+}
+
+sub json_str {
+    my ($s) = @_;
+    $s =~ s/\\/\\\\/g; $s =~ s/"/\\"/g;
+    return '"' . $s . '"';
 }
 
 sub json_limits {

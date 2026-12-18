@@ -28,7 +28,7 @@ perl build.pl
 | `wangcai-fapiao-batch-print-standard.html` | Standard | 3–5MB | Lite + 信息提取（含火车票字段）、查重、报销单、CSV/财务三表、数电票 XML/OFD/图片 |
 | `wangcai-fapiao-batch-print-pro.html` | Pro | 6–10MB | Standard + 完整识别、OFD 结构化、HEIC、一式两份、自动裁边 |
 
-> 实际体积：Lite ≈ 0.55MB，Standard ≈ 2.0MB，Pro ≈ 2.0MB（均低于门禁上限）。
+> 实际体积：Lite ≈ 0.59MB，Standard ≈ 0.61MB，Pro ≈ 0.61MB（均低于门禁上限）。
 
 ## 三档部署
 
@@ -55,16 +55,17 @@ python test/verify_build.py         # 构建门禁：无外链/无业务外发/C
 python test/run_unit.py             # 核心逻辑单元测试（需 quickjs Python 包）
 ```
 
-如需更新内联库版本，从 npm 下载 `pdf-lib` / `pdfjs-dist` 的 UMD 文件到 `.build/vendor/`：
+如需更新内联库版本，从 npm 下载 `pdf-lib` 的 UMD 文件到 `.build/vendor/`：
 - `pdf-lib@1.17.1` → `.build/vendor/pdf-lib.min.js`
-- `pdfjs-dist@3.11.174` → `.build/vendor/pdf.min.js`、`pdf.worker.min.js`
+
+> 文本提取与内容框检测均由 `src/core/pdftext.js` / `src/core/pdfbox.js` 基于 pdf-lib 直接解析内容流与字体 ToUnicode CMap 完成，构建不再内联 pdf.js 与其 worker（`.build/vendor/pdf*.js` 不再被使用），Standard/Pro 体积因此从 ~2.0MB 降到 ~0.61MB。
 
 ## 源码结构
 
 ```
 src/
-  core/    util / layout / privacy / importer / pdfengine / export / app
-  p1/      extract / dedup / reimburse / copy / sortrename / excel / csv / formats
+  core/    util / layout / privacy / importer / pdfengine / export / pdfbox / pdftext / app
+  p1/      extract / dedup / reimburse / sortrename / excel / csv / formats
   ui/      shell.html（页面骨架 + CSP）/ style.css
 test/      verify_build.py / run_unit.py / unit.html
 docs/      PRD.md/html、DEV_PLAN.md/html

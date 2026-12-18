@@ -5,8 +5,9 @@
 
   function fingerprint(rec) {
     var n = String(rec.number || '').trim();
+    /* 必须同时有发票号码：缺号码时仅凭金额会把同价的不同发票误判为重复 */
+    if (!n) return null;
     var a = rec.amount == null ? '' : Number(rec.amount).toFixed(2);
-    if (!n && !a) return null;
     return n + '|' + a;
   }
 

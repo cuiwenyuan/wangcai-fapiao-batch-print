@@ -14,7 +14,7 @@
    * 把多份 PDF 拼成目标 PDF。
    * @param {Array<{bytes:Uint8Array,name:string,boxes?:Array}>} docs 每份源 PDF；boxes[i] 为第 i 页内容归一化框
    * @param {object} opts 版面参数：rows, cols, paper, orientation, marginMm, gapMm, scale, topOffsetPt,
-   *                             cropLines, numbering, gray, dup（一式两份）, autoCrop（自动裁边，默认 true）,
+   *                             cropLines, numbering, dup（一式两份）, autoCrop（自动裁边，默认 true）,
    *                             fitMode（填充方式：contain 适应 / cover 放大顶格 / shrink 只缩不放，默认 contain）
    * @returns {Promise<Uint8Array>} 拼版后的 PDF 字节
    */
@@ -24,12 +24,14 @@
     var rows = opts.rows || 2, cols = opts.cols || 1;
     var autoCrop = opts.autoCrop !== false;
 
-    /* 1. 加载每个源文档，展开为页引用（携带该页内容框） */
-    var loaded = [], flat = [];
+    /* 1. 加载每个源文档，展开为页引用（携带该页内容框）；页数组缓存避免逐格重复 getPages() */
+    var loaded = [], pageArrays = [], flat = [];
     for (var d = 0; d < docs.length; d++) {
       var doc = await PDFLib.PDFDocument.load(docs[d].bytes);
       loaded.push(doc);
-      var n = doc.getPageCount();
+      var pages = doc.getPages();
+      pageArrays.push(pages);
+      var n = pages.length;
       var boxes = (autoCrop && docs[d].boxes) ? docs[d].boxes : null;
       for (var p = 0; p < n; p++) {
         var box = boxes && boxes[p] ? boxes[p] : null;
@@ -51,17 +53,24 @@
       scale: opts.scale, topOffsetPt: opts.topOffsetPt
     });
 
-    /* 3. 输出文档 + 字体 */
+    /* 3. 输出文档 + 字体（仅编号时才需要嵌入字体） */
     var out = await PDFLib.PDFDocument.create();
-    var font = await out.embedFont(PDFLib.StandardFonts.Helvetica);
+    var font = opts.numbering ? await out.embedFont(PDFLib.StandardFonts.Helvetica) : null;
     var perSheet = rows * cols;
     var sheets = Math.ceil(flat.length / perSheet);
+    /* 同一源页只 embedPage 一次并复用（一式两份/重复页可省一半以上嵌入开销） */
+    var embedCache = {};
+
+    async function embeddedFor(ref) {
+      var key = ref.d + ':' + ref.p;
+      if (!embedCache[key]) {
+        embedCache[key] = await out.embedPage(pageArrays[ref.d][ref.p]);
+      }
+      return embedCache[key];
+    }
 
     for (var s = 0; s < sheets; s++) {
       var sheet = out.addPage([layout.pageW, layout.pageH]);
-      if (opts.gray) {
-        /* 灰度送印：pdf-lib 无原生灰阶变换，保留占位，靠打印驱动设置 */
-      }
       for (var k = 0; k < perSheet; k++) {
         var pi = s * perSheet + k;
         if (pi >= flat.length) break;
@@ -69,8 +78,7 @@
 
         /* 嵌入源页为 PDFEmbeddedPage（矢量），再绘制到目标页 —— drawPage 要求 EmbeddedPage，
            不能直接用 copyPages 返回的 PDFPage，否则运行时报 embeddedPage NaN。 */
-        var srcPage = loaded[ref.d].getPages()[ref.p];
-        var embedded = await out.embedPage(srcPage);
+        var embedded = await embeddedFor(ref);
         var sw = embedded.width, sh = embedded.height;
 
         /* 填充方式 + 自动裁边：按 fitMode 把内容框放入单元格（整页缩放 + 平移）。

@@ -6,10 +6,15 @@
 
   var ACCEPT = '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic';
 
+  function allowedExts() {
+    if (WCF.ACCEPT && WCF.ACCEPT.length) return WCF.ACCEPT;
+    return ACCEPT.split(',').map(function (s) { return s.slice(1); });
+  }
+
   function validate(file) {
     var name = (file.name || '').toLowerCase();
     var ext = name.slice(name.lastIndexOf('.') + 1);
-    var ok = ['pdf', 'ofd', 'xml', 'jpg', 'jpeg', 'png', 'webp', 'heic'].indexOf(ext) >= 0;
+    var ok = name.lastIndexOf('.') >= 0 && allowedExts().indexOf(ext) >= 0;
     if (!ok) return '不支持的格式：.' + ext;
     var lim = WCF.LIMITS;
     if (file.size > lim.maxFileBytes) return '单个文件超过 ' + lim.maxFileMB + 'MB 上限';
@@ -49,7 +54,12 @@
       dropzone.addEventListener('drop', function (e) {
         if (e.dataTransfer && e.dataTransfer.files) handle(e.dataTransfer.files);
       });
-      dropzone.addEventListener('click', function () { if (input) input.click(); });
+      dropzone.addEventListener('click', function (e) {
+        /* 点击内部按钮（选择文件/选择文件夹）时由其自身处理，避免冒泡再弹一次文件框 */
+        var t = e.target;
+        if (t && t.closest && t.closest('button,input,a,label')) return;
+        if (input) input.click();
+      });
     }
   }
 
