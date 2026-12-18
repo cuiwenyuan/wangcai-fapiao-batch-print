@@ -119,9 +119,16 @@ const driver = `
 (async () => {
   // 注入真实发票样本字节，供 vm 内做内容框检测
   sandbox.FIXTURE_BYTES = new Uint8Array(fs.readFileSync(path.join(ROOT, 'test/fixtures/invoice-1.pdf')));
-  sandbox.REAL_FIXTURES = ['didi-invoice-A.pdf', 'didi-invoice-B.pdf'].map(function (n) {
-    return { name: n, bytes: new Uint8Array(fs.readFileSync(path.join(ROOT, 'test/fixtures', n))) };
-  });
+  // 真实滴滴发票夹具为隐私敏感文件、不入库：缺失时优雅跳过相关断言
+  let realFixtures = [];
+  try {
+    realFixtures = ['didi-invoice-A.pdf', 'didi-invoice-B.pdf'].map(function (n) {
+      return { name: n, bytes: new Uint8Array(fs.readFileSync(path.join(ROOT, 'test/fixtures', n))) };
+    });
+  } catch (e) {
+    console.log('[integration] 真实发票夹具缺失（不入库的隐私文件），跳过 real fixture 断言');
+  }
+  sandbox.REAL_FIXTURES = realFixtures;
   vm.runInContext(driver, sandbox);
   // 等待 vm 内异步完成：轮询 microtask
   await new Promise(r => setTimeout(r, 1500));
