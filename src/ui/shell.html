@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; frame-src blob:">
+<title>旺财发票打印助手 · __WCF_VERSION__ · __WCF_EDITION__</title>
+<style>/*__WCF_CSS__*/</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="kicker">__WCF_EDITION__</span>
+  <h1>旺财发票打印助手</h1>
+  <p class="tagline">文件不出本机 · 打开即用 · 中国数电发票（含火车票发票）批量合并打印</p>
+  <div class="privacy-strip">
+    <span>外发请求 <b id="wcf-outbound-count" class="ok-num">0</b></span>
+    <span>票据落盘写入 <b id="wcf-storage-writes" class="ok-num">0</b></span>
+    <button type="button" id="btn-selfcheck" class="pill-btn">隐私自检</button>
+  </div>
+</header>
+
+<section id="panel-import">
+  <div class="dropzone" id="dropzone">
+    <div class="dz-title">拖入发票文件，或点击选择</div>
+    <div class="dz-sub">支持数电发票 PDF / 火车票发票 · 单个 ≤__WCF_MAXMB__MB · 单批 ≤__WCF_MAXFILES__ 个 · 文件只在内存处理</div>
+    <div class="dz-actions">
+      <button type="button" id="btn-pick" class="btn primary">选择文件</button>
+      <button type="button" id="btn-pick-folder" class="btn">选择文件夹</button>
+    </div>
+  </div>
+  <input type="file" id="file-input" multiple accept="__WCF_ACCEPT__" hidden>
+  <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
+
+  <div class="list-head">
+    <span>已导入 <b id="file-count">0</b> 个文件（<b id="file-pages">0</b> 页）</span>
+    <span>
+      <button type="button" id="btn-clear" class="linkbtn">清空</button>
+    </span>
+  </div>
+  <div id="file-list" class="file-list"></div>
+  <div id="error-list" class="error-list"></div>
+</section>
+
+<section id="panel-layout">
+  <h3>拼版设置</h3>
+  <div class="grid">
+    <label>版面
+      <select id="preset">
+        <option value="2" selected>2 合 1（上下）</option>
+        <option value="3">3 合 1</option>
+        <option value="4">4 合 1（2×2）</option>
+        <option value="6">6 合 1</option>
+        <option value="10">10 合 1</option>
+        <option value="custom">自定义行列</option>
+      </select>
+    </label>
+    <label>行 × 列
+      <span class="row"><input type="number" id="rows" value="2" min="1" max="10"> × <input type="number" id="cols" value="1" min="1" max="10"></span>
+    </label>
+    <label>纸张
+      <select id="paper"><option value="A4">A4</option><option value="A5">A5</option></select>
+    </label>
+    <label>方向
+      <select id="orientation"><option value="portrait">纵向</option><option value="landscape">横向</option></select>
+    </label>
+    <label>安全边距(mm) <input type="number" id="marginMm" value="5" min="0" step="1"></label>
+    <label>间隙(mm) <input type="number" id="gapMm" value="2" min="0" step="1"></label>
+    <label>填充方式
+      <select id="fitMode">
+        <option value="contain">适应（完整显示，留白）</option>
+        <option value="cover">放大（顶格填满，不切边）</option>
+        <option value="shrink">缩小（只缩不放）</option>
+      </select>
+    </label>
+    <label>顶部偏移(pt) <input type="number" id="topOffsetPt" value="20" min="0" step="1"></label>
+  </div>
+  <div class="checks">
+    <label><input type="checkbox" id="autoCrop" checked> 自动裁边（去掉票面空白）</label>
+    <label><input type="checkbox" id="cropLines"> 裁剪线</label>
+    <label><input type="checkbox" id="numbering"> 编号</label>
+    <label><input type="checkbox" id="dup"> 一式两份</label>
+    <label><input type="checkbox" id="gray"> 灰度送印</label>
+  </div>
+  <div class="actions">
+    <button type="button" id="btn-preview" class="btn primary">生成预览</button>
+    <button type="button" id="btn-download" class="btn">下载 PDF</button>
+    <button type="button" id="btn-print" class="btn">直接打印</button>
+    <span id="sheet-estimate" class="sheet-estimate"></span>
+    <span id="status" class="status">就绪</span>
+  </div>
+  <div id="preview-box" class="preview-box" hidden>
+    <div class="preview-head">
+      <span>拼版预览 <span id="preview-meta"></span></span>
+      <span class="preview-tools">
+        <button type="button" id="btn-preview-print" class="mini-btn primary">打印</button>
+        <button type="button" id="btn-preview-settings" class="mini-btn">打印设置</button>
+      </span>
+    </div>
+    <div id="print-settings" class="print-tips" hidden>
+      推荐打印设置：<b>页眉页脚 关闭</b> · <b>缩放 实际大小（100%）</b> · 纸张与拼版一致。
+      隐藏的浏览器 PDF 工具栏若未显示这些选项，请在打印对话框的「更多设置」中确认。
+    </div>
+    <iframe id="preview-frame" title="拼版预览"></iframe>
+  </div>
+  <!--__WCF_EXTRA_PANELS__-->
+</section>
+
+<section id="panel-selfcheck" hidden>
+  <h3>隐私自检</h3>
+  <p class="hint">本页面 CSP 锁定 <code>connect-src 'none'</code>，业务外发请求数应为 0。以下是运行时拦截记录：</p>
+  <ul id="wcf-intercept-list"><li class="empty">无拦截记录 · 外发计数 0</li></ul>
+  <h4>隐私矩阵</h4>
+  <table class="matrix">
+    <tr><th>功能</th><th>是否联网</th><th>是否落盘</th></tr>
+    <tr><td>文件导入</td><td>否</td><td>否（仅内存）</td></tr>
+    <tr><td>拼版 / 打印 / 导出</td><td>否</td><td>否（仅内存）</td></tr>
+    <tr><td>信息提取 / 查重 / 台账</td><td>否</td><td>否（仅内存）</td></tr>
+    <tr><td>页面资源加载</td><td>否（单文件内联）</td><td>否</td></tr>
+  </table>
+</section>
+
+<footer>旺财发票打印助手 · __WCF_EDITION__ · __WCF_VERSION__ · 单文件 / 零外发 / MIT</footer>
+</div>
+<script>/*__WCF_JS__*/</script>
+</body>
+</html>

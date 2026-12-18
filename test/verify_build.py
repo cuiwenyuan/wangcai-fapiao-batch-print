@@ -1,0 +1,89 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""构建产物门禁校验：对应 PRD §7.3 构建校验 + DEV_PLAN S4/S7 门禁。"""
+import os, re, sys, hashlib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EDITS = ['lite', 'standard', 'pro']
+LIMITS = {'lite': 2*1024*1024, 'standard': 5*1024*1024, 'pro': 10*1024*1024}
+# 版本限制（单文件 MB / 单批份数）：与 build.pl %EDITIONS 的 limits 保持一致
+EDITION_LIMITS = {'lite': (2, 20), 'standard': (10, 100), 'pro': (25, 300)}
+
+def read(p):
+    with open(os.path.join(ROOT, p), 'r', encoding='utf-8', errors='replace') as f:
+        return f.read()
+
+fails, checks = [], []
+def ok(name, cond, detail=''):
+    checks.append((name, bool(cond), detail))
+    if not cond:
+        fails.append(name + (' :: ' + detail if detail else ''))
+
+for ed in EDITS:
+    path = 'dist/wangcai-fapiao-batch-print-%s.html' % ed
+    full = os.path.join(ROOT, path)
+    if not os.path.exists(full):
+        ok(ed + ' exists', False, 'missing ' + path)
+        continue
+    s = read(path)
+    b = open(full, 'rb').read()
+
+    # 0. UTF-8 编码正确性：关键中文必须出现且不得双重编码（防止 build.pl 误用 use utf8 回归）
+    probe = '旺财发票打印助手'.encode('utf-8')
+    dbl = probe.decode('latin-1').encode('utf-8')
+    ok(ed + ' UTF-8 text intact', b.count(probe) >= 3, 'correct=%d' % b.count(probe))
+    ok(ed + ' no double-encoded UTF-8', b.count(dbl) == 0, 'double=%d' % b.count(dbl))
+
+    # 1. 模板占位符全部替换（仅匹配 {var} / /*...*/ / <!--...--> 形式，排除运行时变量 global.__WCF_FEATURES__）
+    leftover = re.findall(r'__WCF_(?:EDITION|VERSION|ACCEPT|CSS|JS|EXTRA_PANELS|MAXMB|MAXFILES)__|/\*__WCF_CSS__\*/|/\*__WCF_JS__\*/|<!--__WCF_EXTRA_PANELS__-->', s)
+    ok(ed + ' no template placeholders', not leftover, str(leftover[:5]))
+
+    # 2. CSP connect-src 'none'
+    ok(ed + ' CSP connect-src none', "connect-src 'none'" in s)
+
+    # 3. 无外部 http(s) 资源引用（src/href/url( 中的 http）
+    ext = re.findall(r'(?:src|href)\s*=\s*["\']https?://|url\(\s*["\']?https?://', s, re.I)
+    ok(ed + ' no external resource URL', not ext, str(ext[:3]))
+
+    # 4. 业务层无主动外发调用：只检查标记为应用代码段（排除内联的 pdf.js / pdf-lib）
+    m = re.search(r'/\* __WCF_APP_CODE_START__ \*/(.*?)/\* __WCF_APP_CODE_END__ \*/', s, re.S)
+    app = m.group(1) if m else ''
+    ok(ed + ' app code segment found', bool(app))
+    # 隐私层允许 global.fetch 赋值包装；业务不应主动调用 fetch( 或 new XMLHttpRequest
+    biz_fetch = re.findall(r'(?<![\w.])fetch\s*\(', app)
+    biz_xhr = re.findall(r'new\s+XMLHttpRequest\s*\(', app)
+    biz_ws = re.findall(r'new\s+WebSocket\s*\(', app)
+    ok(ed + ' no business fetch(', not biz_fetch, str(biz_fetch[:3]))
+    ok(ed + ' no business new XHR', not biz_xhr, str(biz_xhr[:3]))
+    ok(ed + ' no business WebSocket', not biz_ws, str(biz_ws[:3]))
+
+    # 5. 体积门禁
+    ok(ed + ' size gate', len(b) <= LIMITS[ed], '%d > %d' % (len(b), LIMITS[ed]))
+
+    # 6. SHA-256 记录
+    sha = hashlib.sha256(b).hexdigest()
+    ok(ed + ' sha256 computed', len(sha) == 64, sha[:16])
+
+    # 7. 关键 UI 元素存在
+    for eid in ['dropzone', 'btn-preview', 'btn-download', 'btn-print', 'wcf-outbound-count']:
+        ok(ed + ' element#' + eid, ('id="%s"' % eid) in s)
+
+    # 8. pdf-lib 内联（三版都有）
+    ok(ed + ' pdf-lib inlined', 'PDFLib' in s or 'PDFDocument' in s)
+
+    # 9. 版本限制按档注入（单文件 MB / 单批份数）
+    mb, files = EDITION_LIMITS[ed]
+    ok(ed + ' edition limits injected',
+       ('"maxFileBytes":%d' % (mb * 1024 * 1024)) in s
+       and ('"maxFileMB":%d' % mb) in s
+       and ('"maxFiles":%d' % files) in s
+       and ('单个 ≤%dMB · 单批 ≤%d 个' % (mb, files)) in s,
+       'expected %dMB/%d files' % (mb, files))
+
+    print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
+
+print('\n=== 校验明细 ===')
+for name, passed, detail in checks:
+    print(('PASS ' if passed else 'FAIL ') + name + ((' :: ' + detail) if detail and not passed else ''))
+print('\nTOTAL %d, FAIL %d' % (len(checks), len(fails)))
+sys.exit(1 if fails else 0)

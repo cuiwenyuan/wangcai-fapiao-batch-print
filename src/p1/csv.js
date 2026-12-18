@@ -1,0 +1,32 @@
+/* CSV 导出（FR-06）*/
+(function (global) {
+  'use strict';
+  var WCF = global.WCF || (global.WCF = {});
+
+  function quote(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function build(records) {
+    var head = ['序号', '开票日期', '发票号码', '发票代码', '销方', '购买方', '金额', '类别', '车次', '乘车人'];
+    var rows = records.map(function (r, i) {
+      return [i + 1, r.date || '', r.number || '', r.code || '', r.seller || '', r.buyer || '',
+        r.amount == null ? '' : r.amount,
+        r.isTrain ? '铁路电子客票' : (r.isRide ? '打车发票' : '数电发票'),
+        r.train || '', r.passenger || ''].map(quote).join(',');
+    });
+    return '\ufeff' + head.map(quote).join(',') + '\n' + rows.join('\n');
+  }
+
+  function download(records, name) {
+    var blob = new Blob([build(records)], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name || ('旺财发票明细_' + WCF.stamp() + '.csv');
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+  }
+
+  WCF.CSV = { build: build, download: download };
+})(typeof window !== 'undefined' ? window : globalThis);

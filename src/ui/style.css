@@ -1,0 +1,163 @@
+/* WeChat Mini Program / WeUI visual language */
+:root{
+  --bg:#ededed;            /* 小程序页面背景 */
+  --panel:#ffffff;         /* 卡片 */
+  --ink:#191919;           /* 主文字 */
+  --muted:#7f7f7f;         /* 次要文字 */
+  --faint:#b2b2b2;         /* 辅助文字 */
+  --line:#e5e5e5;          /* 分割线 */
+  --brand:#07c160;         /* 微信绿 */
+  --brand-dark:#06ad56;
+  --brand-soft:#e8f8ee;
+  --link:#576b95;          /* 微信链接蓝 */
+  --red:#fa5151;           /* 微信红 */
+  --red-soft:#fff1f0;
+  --amber:#fa9d3b;         /* 微信橙 */
+  --blue:#10aeff;          /* 微信蓝 */
+  --radius:8px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,Arial,sans-serif;
+  font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+/* 桌面端两栏：左导入 / 右拼版+预览，避免文件列表把设置和按钮往下推 */
+.wrap{max-width:1180px;margin:0 auto;padding:16px 12px 40px;
+  display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);
+  gap:12px;align-items:start}
+.wrap>header,.wrap>#panel-selfcheck,.wrap>footer{grid-column:1 / -1}
+.wrap>section{margin-bottom:0}
+
+/* 顶部：浅色卡片 + 绿色点缀。绿色仅作强调，避免与主按钮大面积撞色 */
+header{background:linear-gradient(180deg,#ffffff 0%,#fafafa 100%);
+  border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:inset 0 3px 0 var(--brand),0 1px 3px rgba(0,0,0,.04);
+  padding:22px 24px;color:var(--ink)}
+.kicker{display:inline-block;background:var(--brand);color:#fff;
+  font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;letter-spacing:.3px}
+h1{font-size:22px;line-height:1.3;margin:12px 0 6px;font-weight:600}
+.tagline{margin:0 0 14px;color:var(--muted);font-size:14px;font-weight:400}
+.privacy-strip{display:flex;flex-wrap:wrap;gap:16px;align-items:center;
+  border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:var(--muted)}
+header .ok-num{color:var(--brand);font-size:15px;font-weight:600}
+header .bad-num{color:var(--red);font-size:15px;font-weight:700;text-decoration:underline}
+header .linkbtn{color:var(--link);border:none;background:none;cursor:pointer;font-size:12px;padding:0;text-decoration:underline}
+/* 隐私自检：显式按钮样式，清晰可点 */
+.pill-btn{border:1px solid var(--brand);background:#fff;color:var(--brand);
+  border-radius:999px;padding:3px 14px;cursor:pointer;font-size:12px;font-weight:500;
+  line-height:1.5;transition:.15s}
+.pill-btn:hover{background:var(--brand-soft)}
+.pill-btn:active{opacity:.8}
+.linkbtn{border:none;background:none;color:var(--link);cursor:pointer;font-size:13px;padding:0}
+
+section{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px 20px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+h3{font-size:16px;margin:0 0 12px;color:var(--ink);font-weight:600;
+  padding-left:10px;border-left:3px solid var(--brand)}
+h4{font-size:14px;margin:16px 0 6px;color:var(--brand);font-weight:600}
+
+/* 拖拽区 */
+.dropzone{border:1px dashed #c8c8c8;border-radius:var(--radius);padding:26px;
+  text-align:center;background:#f7f7f7;cursor:pointer;transition:.15s}
+.dropzone:hover{border-color:var(--brand);background:var(--brand-soft)}
+.dropzone.dragging{border-color:var(--brand);background:var(--brand-soft)}
+.dz-title{font-size:16px;font-weight:600}
+.dz-sub{font-size:12px;color:var(--muted);margin:6px 0 14px}
+
+/* 按钮：微信圆角按钮 */
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);
+  border-radius:5px;padding:9px 17px;cursor:pointer;font-size:14px;line-height:1.2;transition:.15s}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn:active{opacity:.85}
+.btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn.primary:hover{background:var(--brand-dark);border-color:var(--brand-dark);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.list-head{display:flex;justify-content:space-between;margin:14px 0 8px;font-size:12px;color:var(--muted)}
+/* 左栏内文件列表可占更高（不再挤压下方设置），超高时内部滚动 */
+.file-list{max-height:min(56vh,520px);overflow:auto;border:1px solid var(--line);border-radius:6px}
+.file-row{display:flex;justify-content:space-between;align-items:center;
+  padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.file-row:last-child{border-bottom:none}
+.file-row .meta{color:var(--muted);font-size:12px}
+.file-row.dup{background:var(--red-soft)}
+.file-row .row-del{margin-left:8px;border:none;background:transparent;color:var(--muted);
+  width:20px;height:20px;line-height:19px;border-radius:999px;cursor:pointer;font-size:12px;padding:0}
+.file-row .row-del:hover{background:var(--red-soft);color:var(--red)}
+.pill{font-size:11px;padding:2px 7px;border-radius:999px;margin-left:6px;font-weight:500}
+.pill.dup{background:var(--red);color:#fff}
+.pill.train{background:#eef3fb;color:var(--link)}
+.pill.ride{background:#e8f7ef;color:var(--brand)}
+.error-list{color:var(--red);font-size:12px;margin-top:8px}
+.error-list div{margin:3px 0;padding-left:14px;position:relative}
+.error-list div:before{content:"!";position:absolute;left:0;color:var(--red);font-weight:700}
+
+/* 表单 */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 14px}
+.grid label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:5px}
+.grid input,.grid select,.grid .row input{padding:8px 10px;border:1px solid var(--line);
+  border-radius:5px;font-size:14px;color:var(--ink);background:#fff;outline:none}
+.grid input:focus,.grid select:focus{border-color:var(--brand)}
+.grid .row{display:flex;align-items:center;gap:6px}
+.grid .row input{width:72px}
+.checks{display:flex;flex-wrap:wrap;gap:14px 20px;margin:14px 0;font-size:13px}
+.checks label{display:flex;align-items:center;gap:6px}
+.checks input{accent-color:var(--brand);width:16px;height:16px}
+
+.actions{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+/* 微信小程序风格的选择器：白底、细边框、5px 圆角、右侧箭头 */
+.actions select{appearance:none;-webkit-appearance:none;
+  padding:8px 30px 8px 11px;border:1px solid var(--line);border-radius:5px;
+  font-size:14px;color:var(--ink);background-color:#fff;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8.5 2 4.5h8z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;
+  outline:none;cursor:pointer;line-height:1.2}
+.actions select:focus{border-color:var(--brand)}
+.actions select:hover{border-color:var(--brand)}
+.actions .sel-label{font-size:12px;color:var(--muted);margin-left:4px}
+.status{color:var(--muted);font-size:12px;margin-left:auto}
+/* 预计 A4 张数：随排版选择实时更新 */
+.sheet-estimate{font-size:12px;color:var(--muted)}
+.sheet-estimate b{color:var(--brand);font-size:15px;font-weight:600}
+.preview-box{margin-top:16px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.preview-head{background:#f7f7f7;padding:8px 12px;font-size:12px;font-weight:600;color:var(--ink);
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.preview-head #preview-meta{font-weight:400;color:var(--muted)}
+.preview-head .preview-tools{margin-left:auto;display:flex;gap:6px}
+.preview-head .mini-btn{border:1px solid var(--line);background:#fff;color:var(--ink);
+  border-radius:5px;padding:4px 12px;cursor:pointer;font-size:12px;line-height:1.2}
+.preview-head .mini-btn:hover{border-color:var(--brand);color:var(--brand)}
+.preview-head .mini-btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.preview-head .mini-btn.primary:hover{background:var(--brand-dark);color:#fff}
+.print-tips{background:var(--brand-soft);color:#1a7f45;border-bottom:1px solid #cdebd7;
+  padding:8px 12px;font-size:12px;line-height:1.6}
+.preview-box iframe{width:100%;height:520px;border:none;background:#fff}
+
+.matrix{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.matrix th,.matrix td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+.matrix th{background:#f7f7f7;font-weight:600;color:var(--ink)}
+.hint{font-size:12px;color:var(--muted);line-height:1.7}
+#wcf-intercept-list{font-size:13px;max-height:180px;overflow:auto;
+  background:#f7f7f7;border-radius:6px;padding:10px 10px 10px 28px}
+#wcf-intercept-list .empty{color:var(--faint)}
+code{background:#f5f5f5;padding:1px 5px;border-radius:4px;font-size:12px;color:var(--red);
+  font-family:Consolas,"Courier New",monospace}
+footer{text-align:center;color:var(--faint);font-size:12px;padding:16px 0}
+.xpanel{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.xpanel h4{margin-top:0}
+
+/* 中等宽度退回单栏：导入区在上、设置区在下 */
+@media(max-width:900px){
+  .wrap{display:block;max-width:760px}
+  .wrap>section{margin-bottom:12px}
+  header{margin-bottom:12px}
+  .file-list{max-height:260px}
+  .grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:760px){
+  .grid{grid-template-columns:1fr}
+  .wrap{padding:12px 8px 32px}
+  header{padding:18px 16px}
+  section{padding:14px 14px}
+  h1{font-size:20px}
+  .actions .btn{flex:1 1 auto}
+}

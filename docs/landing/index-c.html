@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旺财发票打印助手 · 数电发票批量合并打印 · 文件不出本机</title>
+<meta name="description" content="单文件 HTML、打开即用。数电发票 / 火车票发票批量拼版打印，自动裁边、查重、识别打车与火车票，CSV/Excel 三表导出。Lite 限时 ¥1，文件不出本机。">
+<style>
+:root{
+  --brand:#07C160; --brand-dark:#06AD56; --brand-soft:#e8f7ef;
+  --ink:#111; --muted:#8a919f; --line:#e5e6eb; --bg:#f7f8fa;
+  --red:#fa5151; --card:#fff;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Roboto,Arial,sans-serif;
+  color:var(--ink);background:var(--bg);line-height:1.65;font-size:15px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+a{color:var(--brand-dark);text-decoration:none}
+
+/* nav（A/B：顶栏；C：hero 内悬浮胶囊，顶栏由切换规则隐藏） */
+nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+.logo .mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--brand),var(--brand-dark));color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex:none}
+nav .links{display:flex;gap:22px;font-size:14px;align-items:center}
+nav .links a{color:#444}
+nav .links a:hover{color:var(--brand-dark)}
+.nav-cta{background:var(--brand);color:#fff !important;padding:8px 16px;border-radius:999px;font-weight:600}
+.nav-cta:hover{background:var(--brand-dark)}
+
+/* hero（单方案独立页） */
+header.hero{border-bottom:1px solid var(--line)}
+.hero-a{padding:72px 0 56px;text-align:center;background:linear-gradient(180deg,#fff 0%,var(--bg) 100%)}
+.hero-b{padding:64px 0;background:linear-gradient(180deg,#fff 0%,var(--bg) 100%)}
+.hero-c{position:relative;min-height:560px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;
+  background:radial-gradient(600px 320px at 20% 0%,rgba(7,193,96,.10),transparent 60%),radial-gradient(700px 380px at 85% 10%,rgba(7,193,96,.08),transparent 60%),linear-gradient(180deg,#fff,var(--bg))}
+.badge{display:inline-block;background:var(--brand-soft);color:var(--brand-dark);font-size:12px;font-weight:600;
+  padding:4px 12px;border-radius:999px;margin-bottom:16px}
+.hero h1{font-size:44px;line-height:1.22;letter-spacing:.5px}
+.hero h1 span{color:var(--brand)}
+.hero-b h1{font-size:40px;line-height:1.28}
+.hero-c h1{font-size:56px;line-height:1.18;letter-spacing:1px}
+.hero-c h1 .g{background:linear-gradient(120deg,var(--brand) 20%,#0aa874);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.sub{color:var(--muted);font-size:17px;margin:14px auto 26px;max-width:640px}
+.hero-b p.sub{margin:16px 0 26px;max-width:520px}
+.cta-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:11px 26px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand-dark)}
+.btn:not(.primary):hover{border-color:var(--brand);color:var(--brand-dark)}
+.trust{margin-top:22px;color:var(--muted);font-size:13px}
+.trust b{color:var(--brand-dark);font-weight:600}
+/* 方案 B：左文右图 */
+.b-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
+.b-copy .cta-row{justify-content:flex-start}
+.b-note{margin-top:20px;display:flex;gap:8px;flex-wrap:wrap}
+.chip{font-size:12.5px;color:#374151;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.chip b{color:var(--brand-dark)}
+.b-shot{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 12px 36px rgba(0,0,0,.10)}
+.b-shot img{width:100%;display:block}
+.b-shot .cap{padding:10px 16px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+/* 方案 C：悬浮胶囊导航 + 信任胶囊 */
+.c-pill{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:22px;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:8px 10px 8px 16px;box-shadow:0 4px 18px rgba(0,0,0,.06);white-space:nowrap;z-index:10}
+.c-pill .links{gap:16px;font-size:13.5px}
+.c-pill .nav-cta{padding:7px 14px}
+.c-trust{margin-top:26px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media(max-width:860px){.b-grid{grid-template-columns:1fr}.hero-c h1{font-size:40px}}
+@media(max-width:760px){.hero h1{font-size:34px}.hero-c h1{font-size:34px}.c-pill{max-width:calc(100% - 24px)}.c-pill .links{display:none}}
+
+/* benefit strip */
+.benefits{padding:52px 0 8px}
+.benefits .row{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;max-width:860px;margin:0 auto}
+@media(max-width:760px){.benefits .row{grid-template-columns:1fr}}
+.benefit{text-align:center;padding:0 10px}
+.benefit svg{width:40px;height:40px;stroke:var(--ink);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:12px}
+.benefit h3{font-size:16px;font-weight:700;margin-bottom:8px}
+.benefit p{font-size:13.5px;color:var(--muted);line-height:1.7}
+.benefit p b{color:var(--brand-dark);font-size:20px;font-weight:800;padding:0 2px}
+
+/* sections */
+section{padding:56px 0}
+section h2{font-size:26px;text-align:center;margin-bottom:8px}
+section p.lead{text-align:center;color:var(--muted);margin-bottom:36px}
+
+/* screenshots */
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+@media(max-width:800px){.shots{grid-template-columns:1fr}}
+.shot{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.06)}
+.shot img{width:100%;display:block}
+.shot figcaption{padding:12px 16px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.shot figcaption b{color:var(--ink)}
+
+/* features */
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.feat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+.feat h3{font-size:16px;margin-bottom:6px}
+.feat h3::before{content:"●";color:var(--brand);margin-right:8px;font-size:12px;vertical-align:2px}
+.feat p{font-size:13.5px;color:var(--muted)}
+
+/* compare table */
+.tbl-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
+th,td{padding:12px 16px;text-align:center;border-bottom:1px solid var(--line)}
+th{background:#fafbfc;font-size:13px;color:var(--muted);font-weight:600}
+th:first-child,td:first-child{text-align:left;color:#555;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+td .yes{color:var(--brand);font-weight:700}
+td .no{color:#c4c9d0}
+td .lite-tag{font-size:11px;background:var(--brand-soft);color:var(--brand-dark);padding:2px 8px;border-radius:999px}
+col-pro{background:#fff}
+.pro-col{background:#f2fbf6}
+tr:hover td{background:#fafcfa}
+.price-cell{font-weight:700;color:var(--brand-dark)}
+.price-cell.free{color:var(--brand-dark)}
+
+/* pricing */
+.price-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+@media(max-width:800px){.price-grid{grid-template-columns:1fr}}
+.price-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px 22px;position:relative}
+.price-card.hl{border-color:var(--brand);box-shadow:0 6px 20px rgba(7,193,96,.14)}
+.price-card .tag{position:absolute;top:-11px;right:16px;background:var(--brand);color:#fff;font-size:11px;padding:3px 10px;border-radius:999px}
+.price-card h3{font-size:16px;margin-bottom:4px}
+.price-card .for{font-size:12px;color:var(--muted);margin-bottom:14px}
+.price-card .num{font-size:34px;font-weight:800;letter-spacing:-.5px}
+.price-card .num small{font-size:14px;font-weight:500;color:var(--muted)}
+.price-card ul{list-style:none;margin-top:14px;font-size:13.5px;color:#555}
+.price-card ul li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.price-card ul li:last-child{border-bottom:none}
+.price-card .buy{margin-top:14px;text-align:center;padding:9px 0;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;display:block}
+.price-card .buy:hover{border-color:var(--brand);color:var(--brand-dark)}
+.price-card.hl .buy{background:var(--brand);border-color:var(--brand);color:#fff}
+.price-card.hl .buy:hover{background:var(--brand-dark)}
+
+/* purchase flow */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+@media(max-width:800px){.steps{grid-template-columns:1fr 1fr}}
+.step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;text-align:center}
+.step .no{width:28px;height:28px;line-height:28px;border-radius:999px;background:var(--brand-soft);color:var(--brand-dark);font-weight:800;font-size:14px;margin:0 auto 8px}
+.step h4{font-size:14px;margin-bottom:4px}
+.step p{font-size:12.5px;color:var(--muted)}
+.price-card ul li::before{content:"✓";color:var(--brand);margin-right:8px;font-weight:700}
+.bundle{background:linear-gradient(135deg,#059648,var(--brand));border-radius:12px;color:#fff;padding:26px 28px;
+  display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+.bundle h3{font-size:18px;margin-bottom:6px}
+.bundle p{font-size:13.5px;opacity:.92;max-width:560px}
+.bundle .b-num{text-align:right}
+.bundle .b-num .n{font-size:30px;font-weight:800}
+.bundle .b-num .n small{font-size:14px;font-weight:500;opacity:.9}
+.bundle .b-num .save{font-size:12px;background:rgba(255,255,255,.22);padding:3px 10px;border-radius:999px;display:inline-block;margin-top:6px}
+.bundle .btn{background:#fff;color:var(--brand-dark);border:none;margin-top:10px}
+.lic-note{margin-top:20px;font-size:13px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 20px}
+.lic-note b{color:var(--ink)}
+
+/* invoice types */
+.types{max-width:920px;margin:0 auto 34px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 24px}
+.types h3{font-size:18px;font-weight:800;border-left:4px solid var(--brand);padding-left:12px;line-height:1.3}
+.types p.sub{color:var(--muted);font-size:13px;margin:8px 0 14px;padding-left:16px}
+.types .tags{display:flex;flex-wrap:wrap;gap:10px}
+.types .tag{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:13px;color:#444}
+.types .tag:hover{border-color:var(--brand);color:var(--brand-dark)}
+.types .fmt{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px;font-size:13px;color:#555;line-height:1.8}
+.types .fmt b{color:var(--brand-dark);font-weight:600;margin-right:6px}
+.types .fmt .hint{color:var(--muted);font-size:12px;margin-top:6px}
+
+/* faq */
+.faq{max-width:920px;margin:0 auto}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin-bottom:12px}
+.faq summary{font-weight:600;cursor:pointer;font-size:15px}
+.faq details p{margin-top:10px;color:#555;font-size:14px}
+
+footer{border-top:1px solid var(--line);padding:26px 0 40px;text-align:center;color:var(--muted);font-size:13px;background:#fff}
+footer .sep{margin:0 10px;color:#d5d8de}
+</style>
+</head>
+<body>
+
+<!-- Hero 方案 C：沉浸大标题 · 悬浮胶囊导航 -->
+<header class="hero hero-c">
+  <div class="c-pill">
+    <div class="logo"><span class="mark">旺</span>旺财发票打印助手</div>
+    <div class="links">
+      <a href="#shots">截图</a>
+      <a href="#feat">功能</a>
+      <a href="#compare">对比</a>
+      <a href="#price">定价</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <a href="#price" class="nav-cta">获取授权</a>
+  </div>
+  <div class="wrap">
+    <span class="badge">v1.0.2026.1218 · MIT 开源 · 免安装</span>
+    <h1><span class="g">旺财发票打印助手</span><br>打开即用的批量打印台</h1>
+    <p class="sub">中国数电发票 / 火车票发票批量合并打印。单个 HTML 文件、浏览器打开即用——不安装、不联网、文件不出本机。</p>
+    <div class="cta-row">
+      <a class="btn primary" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">限时 ¥1 · 获取 Lite 官方构建</a>
+      <a class="btn" href="#compare">查看三版本差异</a>
+    </div>
+    <div class="c-trust">
+      <span class="chip">CSP 锁定 <b>connect-src 'none'</b></span>
+      <span class="chip">运行时外发计数 <b>0</b></span>
+      <span class="chip">发票数据全程<b>内存驻留</b></span>
+    </div>
+  </div>
+</header>
+
+<section class="benefits">
+  <div class="wrap">
+    <div class="row">
+      <div class="benefit">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.8.6 1.3 1.4 1.5 2.2h4.2c.2-.8.7-1.6 1.5-2.2A6 6 0 0 0 12 3z"/></svg>
+        <h3>节省纸张</h3>
+        <p>多张发票拼版打印在一张纸上<br>最多节省<b>90%</b>的纸张</p>
+      </div>
+      <div class="benefit">
+        <svg viewBox="0 0 24 24"><path d="M7 11v9M7 11l3.5-7c.8-1.6 3-.9 3 .8V9h4.9c1.4 0 2.4 1.3 2.1 2.7l-1.2 5.6a2.2 2.2 0 0 1-2.1 1.7H7M7 11H3v9h4"/></svg>
+        <h3>提高效率</h3>
+        <p>拖入整月发票，一次拼版打印<br>报销日提高<b>10</b>倍效率</p>
+      </div>
+      <div class="benefit">
+        <svg viewBox="0 0 24 24"><path d="M5 19c0-7 4-12 14-13-1 10-5 14-11 14M5 19c2-4 5-7 9-9"/></svg>
+        <h3>保护环境</h3>
+        <p>每少打 1 万张纸，就少砍一棵小树<br>为人类多造<b>4</b>公斤氧气</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="shots">
+  <div class="wrap">
+    <h2>打开即用的工作台</h2>
+    <p class="lead">拖入发票文件，自动识别、查重、估算张数；拼版预览一键打印。以下截图中的真实发票已对姓名、证件号、企业名称与地址做脱敏处理。</p>
+    <div class="shots">
+      <figure class="shot">
+        <img src="assets/app-ui.jpg" alt="主界面：文件列表、打车与火车票识别标签、单行删除、外发计数 0">
+        <figcaption><b>主界面</b> · 拖拽导入、打车/火车票自动识别标签、金额提取、重复票标记、单行删除，右上角外发计数实时可查</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/preview.jpg" alt="拼版预览：2合1 A4 拼版结果">
+        <figcaption><b>拼版预览</b> · 2 合 1 A4 实时预览，自动裁边去票面空白，生成前即可预计张数</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="feat" style="background:#fff;border-top:1px solid var(--line)">
+  <div class="wrap">
+    <h2>为批量报销打印而生</h2>
+    <p class="lead">从导入到装订，一个页面完成。</p>
+    <div class="feat-grid">
+      <div class="feat"><h3>批量导入</h3><p>拖拽、选文件、选文件夹三种方式；单行删除随手清理，导入即排序查重。</p></div>
+      <div class="feat"><h3>自动裁边</h3><p>检测票面内容框、去掉空白放大填充，发票不再「居中一小块」。</p></div>
+      <div class="feat"><h3>三种填充方式</h3><p>适应（留白）/ 放大（顶格不切边）/ 缩小（只缩不放），均不裁切票面内容。</p></div>
+      <div class="feat"><h3>灵活拼版</h3><p>2 / 3 / 4 / 6 / 10 合 1 与自定义行列，A4/A5 横竖版，裁剪线与页码编号可选。</p></div>
+      <div class="feat"><h3>发票类型识别</h3><p>火车票发票、滴滴等打车发票自动打标，金额 / 号码 / 日期自动提取。</p></div>
+      <div class="feat"><h3>重复发票查重</h3><p>按号码+金额指纹自动标记重复票，防止同一张发票报销两次。</p></div>
+      <div class="feat"><h3>财务交付</h3><p>导出 CSV 明细与财务三表 Excel（明细台账 / 分类汇总 / 查重核查），报销单可与发票合并打印。</p></div>
+      <div class="feat"><h3>隐私安全</h3><p>CSP 锁死所有外发通道，运行时包装 fetch/XHR/WS 并实时计数，票据内容不落盘。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="compare">
+  <div class="wrap">
+    <h2>三个版本，按需选择</h2>
+    <p class="lead">同一份代码按档构建：Lite 打开即用，Standard 补齐识别与导出，Pro 解锁全部财务交付能力。</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:26%">能力对比</th>
+            <th>Lite 轻量版</th>
+            <th>Standard 标准版</th>
+            <th class="pro-col" style="color:var(--brand-dark)">Pro 完整版</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>个人授权</td><td class="price-cell free">¥1 限时（原价 ¥9.9）</td><td class="price-cell">¥29 买断</td><td class="price-cell pro-col">¥49 买断</td></tr>
+          <tr><td>企业授权（按主体买断）</td><td class="price-cell">¥99</td><td class="price-cell">¥199</td><td class="price-cell pro-col">¥299</td></tr>
+          <tr><td>单个文件上限</td><td>2 MB</td><td>10 MB</td><td class="pro-col">25 MB</td></tr>
+          <tr><td>单批数量</td><td>20 份</td><td>100 份</td><td class="pro-col">300 份</td></tr>
+          <tr><td>数电发票 PDF 拼版打印</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>自动裁边 + 三种填充方式</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>图片发票（JPG/PNG/WebP）拼版</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>打车 / 火车票识别与标签</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>重复发票自动查重</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>CSV 明细导出</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>财务三表 Excel</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>OFD / XML 识别入账</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>一式两份 / 多份拼版</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>费用 / 差旅报销单合并打印</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>HEIC 图片支持</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>单文件 HTML · 免安装 · 零外发</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="price" style="background:#fff;border-top:1px solid var(--line)">
+  <div class="wrap">
+    <h2>授权定价</h2>
+    <p class="lead">源码 MIT 开源、自由使用；付费获得官方构建分发、授权证书与版本更新支持。均为<b style="color:var(--ink)">买断制</b>，一次付费永久使用、永久免费更新。</p>
+
+    <div class="price-grid">
+      <div class="price-card">
+        <h3>Lite 轻量版</h3>
+        <div class="for">个人用户 · 偶尔打印</div>
+        <div class="num">¥1<small> / 个人买断 · 原价 ¥9.9</small></div>
+        <ul>
+          <li>单文件 ≤ 2MB · 单批 ≤ 20 份</li>
+          <li>PDF 拼版 + 自动裁边</li>
+          <li>企业商用授权 ¥99</li>
+        </ul>
+        <!-- 已接入爱发电商品：https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f -->
+        <a class="buy" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">限时 ¥1 获取</a>
+      </div>
+      <div class="price-card">
+        <h3>Standard 标准版</h3>
+        <div class="for">小团队 · 月度批量</div>
+        <div class="num">¥29<small> 个人买断</small></div>
+        <ul>
+          <li>单文件 ≤ 10MB · 单批 ≤ 100 份</li>
+          <li>打车/火车票识别 · 自动查重</li>
+          <li>CSV + 财务三表 Excel</li>
+          <li>企业商用授权 ¥199</li>
+        </ul>
+        <!-- 已接入爱发电商品 -->
+        <a class="buy" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">立即购买 ¥29</a>
+      </div>
+      <div class="price-card hl">
+        <span class="tag">推荐</span>
+        <h3>Pro 完整版</h3>
+        <div class="for">财务 / 行政 · 全量交付</div>
+        <div class="num">¥49<small> 个人买断</small></div>
+        <ul>
+          <li>单文件 ≤ 25MB · 单批 ≤ 300 份</li>
+          <li>一式两份 / 多份拼版</li>
+          <li>报销单与发票合并打印</li>
+          <li>OFD / XML / HEIC 全格式</li>
+          <li>企业商用授权 ¥299</li>
+        </ul>
+        <!-- 已接入爱发电商品 -->
+        <a class="buy" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">立即购买 ¥49</a>
+      </div>
+    </div>
+
+    <div class="bundle">
+      <div>
+        <h3>全家桶 · 三版本一次拿下</h3>
+        <p>Lite + Standard + Pro 全部解锁，按主体统一管理授权。适合需要在不同场景间切换的团队与个人。</p>
+        <!-- 已接入爱发电商品 -->
+        <a class="btn" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">咨询购买</a>
+      </div>
+      <div class="b-num">
+        <div class="n">¥59 <small>个人买断</small></div>
+        <span class="save">较单买省 ¥20</span><br>
+        <div class="n" style="margin-top:12px">¥399 <small>企业买断</small></div>
+        <span class="save">较单买省 ¥198</span>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="step"><div class="no">1</div><h4>选择版本</h4><p>按个人或企业主体选对应档位，或直接选全家桶</p></div>
+      <div class="step"><div class="no">2</div><h4>平台付款</h4><p>爱发电店铺下单，微信、支付宝均可</p></div>
+      <div class="step"><div class="no">3</div><h4>自动发货</h4><p>付款后立即获得官方构建下载链接与使用说明</p></div>
+      <div class="step"><div class="no">4</div><h4>更新与证书</h4><p>永久免费更新；企业主体留言后尽快签发授权证书 PDF</p></div>
+    </div>
+
+    <div class="lic-note">
+      <b>授权说明：</b>本项目源码以 MIT 协议开源，你可自由自用、修改与再分发。付费授权针对<b>官方构建版本</b>，包含：官方签名 HTML 产物、授权证书（个人 / 企业两种主体）、永久免费更新与邮件支持。<b>企业授权</b>按一个纳税主体计，主体内团队设备不限数量，提供可报销/入账的电子发票。<b>个人授权</b>限购买人本人使用。价格为本站建议零售价，代理与批量采购另议。
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>常见问题</h2>
+    <p class="lead"></p>
+    <div class="faq">
+      <div class="types">
+        <h3>支持的电子发票与文件格式</h3>
+        <p class="sub">覆盖日常报销中常见的各类电子发票，以及可导入的文件格式。</p>
+        <div class="tags">
+          <span class="tag">增值税电子专用发票</span>
+          <span class="tag">增值税电子普通发票</span>
+          <span class="tag">全电发票（数电票）</span>
+          <span class="tag">电子发票（铁路电子客票）</span>
+          <span class="tag">航空运输电子行程单</span>
+          <span class="tag">机动车销售统一发票</span>
+          <span class="tag">通行费电子发票</span>
+          <span class="tag">餐饮 / 住宿 / 办公用品发票</span>
+          <span class="tag">滴滴等网约车行程发票</span>
+        </div>
+        <div class="fmt">
+          <div><b>可拼版打印</b>数电发票 PDF（含铁路电子客票、网约车行程发票）· 扫描图片 JPG / PNG / WebP（Pro 另支持 HEIC）</div>
+          <div><b>仅识别入账</b>OFD / XML 版式文件，请从税务系统另存 PDF 打印件后参与拼版</div>
+          <div><b>打印范围</b>导入文件按页计数拼版，OFD/XML 不计入打印页数；无文本层的扫描件可直接拼版，但不参与信息识别与查重</div>
+          <p class="hint">各版本支持的文件类型随档位递增：Lite 仅 PDF，Standard 增加 OFD/XML 与图片，Pro 追加 HEIC——详见上方版本对比表。</p>
+        </div>
+      </div>
+      <details open>
+        <summary>我的发票数据会上传吗？</summary>
+        <p>不会。整个应用是单个 HTML 文件，CSP 声明 <code>connect-src 'none'</code> 从浏览器层面禁止一切网络请求；运行时还包装了 fetch / XMLHttpRequest / WebSocket 并实时显示外发计数（应为 0）。发票文件只在内存中处理，关闭页面即消失，不写磁盘、不写缓存。</p>
+      </details>
+      <details>
+        <summary>既然 MIT 开源，为什么还要付费？</summary>
+        <p>源码永远免费开放，你可以自行下载源码构建使用。付费购买的是官方构建产物带来的省心：开箱即用的最新版本、按版本档位验证过的构建、授权证书与更新通知。这和「开源 + 商业分发」的常见模式一致。官方构建 Lite 版目前限时优惠 ¥1（原价 ¥9.9），自编译 MIT 源码始终免费。</p>
+      </details>
+      <details>
+        <summary>应该选哪个版本？</summary>
+        <p>偶尔打几张报销票：Lite 限时 ¥1 象征价即可。每月固定批量、需要查重和 Excel 台账：Standard。需要一式两份、报销单合并、HEIC 等：Pro。个人买断随时可升级，补差价即可；企业请选对应档位的企业授权。</p>
+      </details>
+      <details>
+        <summary>购买后如何收到商品？</summary>
+        <p>在爱发电店铺付款后，系统自动发送官方构建的下载链接与使用说明，无需等待人工处理。企业授权请在购买留言中提供企业全称、统一社会信用代码与收票邮箱，我们会尽快签发授权证书 PDF 并提供可报销的电子发票（一般 1～3 个工作日内，节假日顺延）。已购用户可通过店铺消息永久免费获取更新包。</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <strong style="color:var(--ink)">旺财发票打印助手</strong>
+    <span class="sep">|</span>v1.0.2026.1218
+    <span class="sep">|</span>MIT License
+    <span class="sep">|</span>文件不出本机 · 打开即用
+    <p style="margin-top:10px">本工具仅为打印辅助，发票数据请以税务系统为准。页面所展示票面已做脱敏打码处理。</p>
+  </div>
+</footer>
+
+</body>
+</html>

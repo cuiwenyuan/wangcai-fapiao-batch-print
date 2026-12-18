@@ -1,0 +1,193 @@
+/* 核心逻辑单元测试（Node.js 执行真实 JS 模块） */
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const MODULES = [
+  'src/core/util.js', 'src/core/layout.js', 'src/core/crop.js', 'src/core/pdfbox.js',
+  'src/core/importer.js',
+  'src/p1/extract.js', 'src/p1/dedup.js', 'src/p1/sortrename.js',
+  'src/p1/csv.js', 'src/p1/excel.js'
+];
+
+const sandbox = { console, TextDecoder, TextEncoder };
+sandbox.window = sandbox;
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+
+for (const m of MODULES) {
+  const code = fs.readFileSync(path.join(ROOT, m), 'utf8');
+  try { vm.runInContext(code, sandbox, { filename: m }); }
+  catch (e) { console.error('LOAD FAIL', m, e.message); process.exit(1); }
+}
+const WCF = sandbox.WCF;
+if (!WCF) { console.error('WCF namespace missing'); process.exit(1); }
+
+let pass = 0, fail = 0;
+const out = [];
+function ok(name, cond, detail) {
+  if (cond) { pass++; out.push('PASS ' + name); }
+  else { fail++; out.push('FAIL ' + name + (detail !== undefined ? ' :: ' + detail : '')); }
+}
+const approx = (a, b, t) => Math.abs(a - b) <= (t || 0.001);
+
+// ---------- Layout ----------
+const L = WCF.Layout.compute({ pageCount: 6, rows: 2, cols: 3 });
+ok('layout cells=6', L.cells.length === 6, '' + L.cells.length);
+ok('layout A4 size', approx(L.pageW, 595.28) && approx(L.pageH, 841.89), L.pageW + ',' + L.pageH);
+ok('layout 4in1 scale=0.90', WCF.Layout.compute({ pageCount: 4, rows: 2, cols: 2 }).scale === 0.90);
+ok('layout 6in1 scale=0.95', L.scale === 0.95);
+const L2 = WCF.Layout.compute({ pageCount: 4, rows: 2, cols: 2 });
+ok('layout cells in bounds', L2.cells.every(c => c.x >= 0 && c.y >= 0 && c.x + c.w <= L2.pageW + 0.01 && c.y + c.h <= L2.pageH + 0.01));
+const L3 = WCF.Layout.compute({ pageCount: 2, rows: 2, cols: 1, paper: 'A5', orientation: 'landscape' });
+ok('layout A5 landscape', approx(L3.pageW, 595.28) && approx(L3.pageH, 419.53), L3.pageW + ',' + L3.pageH);
+const f = WCF.Layout.fit(100, 100, { x: 0, y: 0, w: 100, h: 200 }, 1);
+ok('fit aspect ratio', approx(f.w, f.h) && f.w <= 100 && f.h <= 200, f.w + ',' + f.h);
+// 预计张数估算（生成预览前显示）
+ok('estimate 9 pages 2in1 = 5', WCF.Layout.estimateSheets({ totalPages: 9, rows: 2, cols: 1 }) === 5);
+ok('estimate 9 pages 4in1 = 3', WCF.Layout.estimateSheets({ totalPages: 9, rows: 2, cols: 2 }) === 3);
+ok('estimate dup doubles', WCF.Layout.estimateSheets({ totalPages: 9, rows: 2, cols: 1, dup: true }) === 9);
+ok('estimate 6 pages 6in1 = 1', WCF.Layout.estimateSheets({ totalPages: 6, rows: 3, cols: 2 }) === 1);
+ok('estimate empty = 0', WCF.Layout.estimateSheets({ totalPages: 0, rows: 2, cols: 1 }) === 0);
+
+// ---------- Crop 动态填充 ----------
+// 源页 A4，内容框只占中间 60%×40%，单元格 300×200
+const cell = { x: 0, y: 0, w: 300, h: 200 };
+const box = { x: 0.2, y: 0.3, w: 0.6, h: 0.4 };
+const pl = WCF.Crop.placement(595.28, 841.89, box, cell, 1);
+// 内容框等比放入单元格：不得溢出，且至少填满一个方向（保持宽高比时两向不可能同时填满）
+ok('crop content fits cell', pl.contentW <= cell.w + 0.01 && pl.contentH <= cell.h + 0.01,
+  pl.contentW.toFixed(2) + 'x' + pl.contentH.toFixed(2));
+ok('crop fills limiting dimension', approx(Math.max(pl.contentW / cell.w, pl.contentH / cell.h), 1, 0.01),
+  (pl.contentW / cell.w).toFixed(3) + ',' + (pl.contentH / cell.h).toFixed(3));
+// 用户核心诉求：相比把整页等比缩放居中，裁边后内容必须明显放大
+const fullK = Math.min(cell.w / 595.28, cell.h / 841.89);
+const noCropW = (box.w * 595.28) * fullK, noCropH = (box.h * 841.89) * fullK;
+ok('crop enlarges vs no crop', pl.contentW > noCropW * 1.5 && pl.contentH > noCropH * 1.5,
+  pl.contentW.toFixed(1) + '/' + noCropW.toFixed(1) + ' ' + pl.contentH.toFixed(1) + '/' + noCropH.toFixed(1));
+ok('crop marked cropped', pl.cropped === true);
+// 整页（无裁边）不应放大到超过单元格
+const plFull = WCF.Crop.placement(595.28, 841.89, null, cell, 1);
+ok('crop full page contained', plFull.contentW <= 300.01 && plFull.contentH <= 200.01,
+  plFull.contentW.toFixed(1) + 'x' + plFull.contentH.toFixed(1));
+ok('crop full not marked', plFull.cropped === false);
+// 内容居中：整页绘制后内容框中心应落在单元格中心
+const cbx = pl.x + (box.x + box.w / 2) * pl.width;
+const cby = pl.y + (box.y + box.h / 2) * pl.height;
+ok('crop content centered x', approx(cbx, cell.x + cell.w / 2, 0.01), '' + cbx.toFixed(2));
+ok('crop content centered y', approx(cby, cell.y + cell.h / 2, 0.01), '' + cby.toFixed(2));
+ok('worthCropping small box', WCF.Crop.worthCropping({ w: 0.6, h: 0.4 }) === true);
+ok('worthCropping full box', WCF.Crop.worthCropping({ w: 0.95, h: 0.95 }) === false);
+
+// ---------- 三种填充方式 fitMode ----------
+const pContain = WCF.Crop.placement(595.28, 841.89, box, cell, 0.95, 'contain');
+const pCover   = WCF.Crop.placement(595.28, 841.89, box, cell, 0.95, 'cover');
+const pShrink  = WCF.Crop.placement(595.28, 841.89, box, cell, 0.95, 'shrink');
+ok('fitMode cover >= contain', pCover.k > pContain.k, pContain.k.toFixed(3) + ' -> ' + pCover.k.toFixed(3));
+ok('fitMode cover no overflow', pCover.contentW <= cell.w + 0.01 && pCover.contentH <= cell.h + 0.01,
+  pCover.contentW.toFixed(1) + 'x' + pCover.contentH.toFixed(1));
+ok('fitMode shrink <= contain', pShrink.k <= pContain.k + 1e-9, pShrink.k.toFixed(3) + ' vs ' + pContain.k.toFixed(3));
+// 小内容框：shrink 保持 1:1 不放大，contain 会放大
+const smallBox = { x: 0.4, y: 0.4, w: 0.1, h: 0.1 };
+const sShrink = WCF.Crop.placement(595.28, 841.89, smallBox, cell, 0.95, 'shrink');
+const sContain = WCF.Crop.placement(595.28, 841.89, smallBox, cell, 0.95, 'contain');
+ok('fitMode shrink never enlarges', sShrink.k <= 1 + 1e-9, '' + sShrink.k.toFixed(3));
+ok('fitMode contain enlarges small box', sContain.k > 1, '' + sContain.k.toFixed(3));
+ok('fitMode defaults contain', WCF.Crop.placement(595.28, 841.89, box, cell, 1).fitMode === 'contain');
+
+// ---------- PdfBox 内容流坐标解析（纯 pdf-lib，无 pdf.js） ----------
+const PB = WCF.PdfBox;
+ok('pdfbox tokenize numbers', PB.tokenize('1 0 0 1 20 260 Tm').filter(t => t.t === 'num').length === 6);
+const spStream = 'q 1 0 0 1 20 260 Tm (HELLO) Tj ET Q q 50 40 100 20 re f Q';
+const sp = PB.scanPoints(spStream);
+ok('pdfbox scan text point', sp.points.some(p => approx(p[0], 20, 0.01) && approx(p[1], 260, 0.01)));
+ok('pdfbox scan vector rect', sp.hasVector === true && sp.points.some(p => approx(p[0], 150, 0.01) && approx(p[1], 60, 0.01)));
+const nb = PB.normalize([[0, 0], [100, 0], [100, 50], [0, 50]], 400, 200);
+ok('pdfbox normalize bbox', nb && approx(nb.x, 0, 0.05) && approx(nb.w, 0.25, 0.02), nb ? JSON.stringify(nb) : 'null');
+// 整页 clip 路径 (m l h W n) 不得计入内容——真实发票开头有此模式
+const clipStream = '0 800 m 595 800 l 595 0 l 0 0 l h W n ' +
+  'BT 1 0 0 1 100 500 Tm (INV) Tj ET ' +
+  'q 1 0 0 1 50 400 cm 10 10 100 20 re f Q';
+const clipped = PB.scanPoints(clipStream);
+const clippedBox = PB.normalize(clipped.points, 595, 800);
+ok('pdfbox ignores clip path', clippedBox && clippedBox.y > 0.3 && clippedBox.h < 0.65,
+  clippedBox ? JSON.stringify(clippedBox) : 'null');
+
+// ---------- Extract ----------
+const r = WCF.Extract.parseText('增值税电子普通发票 价税合计 ¥1,234.56 发票号码 12345678 开票日期 2026-01-15 销售方名称：某某科技');
+ok('extract amount', r.amount === 1234.56, '' + r.amount);
+ok('extract number', r.number === '12345678', r.number);
+ok('extract date', r.date === '2026-01-15', r.date);
+ok('extract seller', /某某科技/.test(r.seller || ''), r.seller);
+const t = WCF.Extract.parseText('铁路电子客票 乘车人 张三 车次 G101 行程 北京南-上海虹桥 票价 ¥553.00');
+ok('train detected', t.isTrain === true);
+ok('train passenger', t.passenger === '张三', t.passenger);
+ok('train no', t.train === 'G101', t.train);
+ok('train route', /北京南-上海虹桥/.test(t.route || ''), t.route);
+ok('train fare as amount', t.amount === 553, '' + t.amount);
+/* 滴滴打车数电普票（真实文本结构，来自用户滴滴发票）：标题「旅客运输服务」+ 行程「出租车」，不是火车票 */
+const ride = WCF.Extract.parseText('电子发票（普通发票） 旅客运输服务 开票日期: 2026年12月15日 名称： 北京滴滴出行科技有限公司 *交通运输服务*客运服 务费 出行人 有效身份证件号 出行日期 交通工具类型 出租车 价税合计 （ 小 写 ） 20.70');
+ok('didi not train', ride.isTrain === false);
+ok('didi is ride', ride.isRide === true, 'isRide=' + ride.isRide);
+ok('didi amount', ride.amount === 20.7, '' + ride.amount);
+ok('car-only train text', WCF.Extract.parseText('车次 G5 北京南 上海虹桥').isTrain === true);
+
+// ---------- Dedup ----------
+const recs = [{ number: 'A1', amount: 10 }, { number: 'A2', amount: 20 }, { number: 'A1', amount: 10 }];
+const fl = WCF.Dedup.markDuplicates(recs);
+ok('dedup first normal', fl[0].duplicate === false);
+ok('dedup third dup', fl[2].duplicate === true && fl[2].firstIndex === 0, JSON.stringify(fl[2]));
+ok('fingerprint stable', WCF.Dedup.fingerprint({ number: 'A1', amount: 10 }) === 'A1|10.00');
+
+// ---------- Sort / Rename ----------
+const s = WCF.SortRename.sort([{ date: '2026-03-01' }, { date: '2026-01-01' }], 'date');
+ok('sort by date', s[0].date === '2026-01-01');
+ok('rename pattern', WCF.SortRename.rename({ date: '2026-01-01', number: '123', amount: 5 }, '{date}_{number}') === '2026-01-01_123');
+ok('rename clean illegal', WCF.SortRename.rename({ name: 'a/b:c' }, '{name}') === 'a_b_c');
+
+// ---------- Excel ----------
+const x = WCF.Excel.buildWorkbook([{ date: '2026-01-01', number: 'N1', amount: 10 }], [{ duplicate: false, firstIndex: -1 }]);
+ok('excel 3 sheets', (x.match(/<Worksheet /g) || []).length === 3, '' + (x.match(/<Worksheet /g) || []).length);
+ok('excel sheet names', /明细台账/.test(x) && /费用分类汇总/.test(x) && /查重核查表/.test(x));
+ok('excel escape &', /&amp;/.test(WCF.Excel.buildWorkbook([{ seller: 'A&B' }], [])));
+const xc = WCF.Excel.buildWorkbook([{ amount: 10, isRide: true }, { amount: 20, isTrain: true }, { amount: 30 }], []);
+ok('excel ride category 交通-打车', /交通-打车/.test(xc), '');
+ok('excel train category 交通-铁路', /交通-铁路/.test(xc), '');
+ok('excel other category 其他', /其他/.test(xc), '');
+ok('excel ride type 打车发票', /打车发票/.test(xc), '');
+
+// ---------- CSV ----------
+const c = WCF.CSV.build([{ date: '2026-01-01', number: 'N1', amount: 10 }]);
+ok('csv header', /发票号码/.test(c));
+ok('csv BOM', c.charCodeAt(0) === 0xFEFF);
+const cr = WCF.CSV.build([{ amount: 1, isRide: true }, { amount: 2, isTrain: true }, { amount: 3 }]);
+ok('csv ride category', /打车发票/.test(cr), '');
+ok('csv train category', /铁路电子客票/.test(cr), '');
+
+// ---------- Importer 版本限制（单文件大小 / 单批份数按档注入） ----------
+WCF.LIMITS = { maxFileBytes: 2 * 1024 * 1024, maxFileMB: 2, maxFiles: 20 };
+ok('importer lite 2MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 2 * 1024 * 1024 }) === null);
+ok('importer lite 2MB+1 rejected', /2MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 2 * 1024 * 1024 + 1 }) || ''));
+WCF.LIMITS = { maxFileBytes: 25 * 1024 * 1024, maxFileMB: 25, maxFiles: 300 };
+ok('importer pro 25MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 25 * 1024 * 1024 }) === null);
+ok('importer pro 25MB+1 rejected', /25MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 25 * 1024 * 1024 + 1 }) || ''));
+ok('importer bad ext', /不支持的格式/.test(WCF.Importer.validate({ name: 'a.exe', size: 10 }) || ''));
+/* 单批上限截断：假 DOM 走 attach 完整链路（已有 1 份，上限 2 → 再导 4 份只收 1） */
+WCF.LIMITS = { maxFileBytes: 2 * 1024 * 1024, maxFileMB: 2, maxFiles: 2 };
+const handlers = {};
+const fakeEl = { addEventListener: function (t, fn) { handlers[t] = fn; } };
+let acceptedBatch = null, errList = [];
+WCF.Importer.attach({
+  dropzone: fakeEl, input: fakeEl, folderInput: null,
+  onFiles: function (arr) { acceptedBatch = arr; },
+  onError: function (m) { errList.push(m); },
+  getCount: function () { return 1; }
+});
+handlers['change'].call({ files: [{ name: 'a.pdf', size: 10 }, { name: 'b.pdf', size: 10 }, { name: 'c.pdf', size: 10 }, { name: 'd.pdf', size: 10 }] });
+ok('importer batch trimmed to cap', !!acceptedBatch && acceptedBatch.length === 1, acceptedBatch ? String(acceptedBatch.length) : 'null');
+ok('importer batch message', /单批 2 个上限/.test(errList.join('\n')), errList.join('|'));
+
+console.log(out.join('\n'));
+console.log(`\nTOTAL pass=${pass} fail=${fail}`);
+process.exit(fail ? 1 : 0);

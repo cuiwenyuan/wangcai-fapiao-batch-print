@@ -1,0 +1,22 @@
+{
+  "name": "wangcai-fapiao-batch-print",
+  "version": "1.0.0",
+  "description": "单文件 HTML 的隐私可验证中国数电发票（含火车票发票）批量合并打印工具 · 本地/局域网/互联网三档部署 · MIT",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "perl build.pl",
+    "verify": "python test/verify_build.py",
+    "test": "python test/run_unit.py",
+    "build:test": "perl build.pl && python test/verify_build.py && python test/run_unit.py"
+  },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "3.11.174"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=18"
+  },
+  "notes": "构建不依赖 Node；build.pl（Perl）直接内联 .build/vendor 中的库与 src 模块产出单文件 HTML。npm 依赖仅用于更新 vendor 库版本时参考。"
+}

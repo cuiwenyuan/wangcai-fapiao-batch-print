@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>旺财发票打印助手 · 开发计划 DEV-PLAN v1.0</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#1f2329; --muted:#646a73;
+    --line:#e5e6eb; --brand:#1a6d5a; --brand-soft:#e8f4f0;
+    --amber:#b26a00; --amber-soft:#fff5e6; --red:#b42318; --red-soft:#fef0ee;
+    --blue:#1d4ed8; --blue-soft:#eef3ff; --purple:#6b21a8; --purple-soft:#f3e8ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",Arial,sans-serif;
+    font-size:15px;line-height:1.75}
+  .wrap{max-width:1200px;margin:0 auto;padding:28px 24px 80px}
+  header{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:28px 32px;margin-bottom:20px;box-shadow:0 2px 8px rgba(31,35,41,.04)}
+  .kicker{display:inline-block;background:var(--brand-soft);color:var(--brand);
+    font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.5px}
+  h1{font-size:30px;line-height:1.3;margin:14px 0 8px;letter-spacing:-.5px}
+  .tagline{font-size:17px;color:var(--brand);font-weight:600;margin:0 0 14px}
+  .meta{color:var(--muted);font-size:13px;border-top:1px dashed var(--line);padding-top:12px}
+  .meta b{color:var(--ink)}
+  nav{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:14px 18px;margin-bottom:20px;position:sticky;top:12px;z-index:5;
+    box-shadow:0 2px 8px rgba(31,35,41,.04)}
+  nav span{color:var(--muted);font-size:12px;margin-right:8px}
+  nav a{color:var(--brand);text-decoration:none;font-size:13px;margin-right:13px;
+    white-space:nowrap;display:inline-block;padding:2px 0}
+  nav a:hover{text-decoration:underline}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:24px 30px;margin-bottom:18px;box-shadow:0 2px 8px rgba(31,35,41,.03)}
+  h2{font-size:21px;margin:0 0 16px;padding-bottom:10px;border-bottom:2px solid var(--brand-soft)}
+  h3{font-size:16px;margin:22px 0 10px;color:var(--brand)}
+  h4{font-size:14px;margin:0 0 6px;color:var(--brand)}
+  p{margin:10px 0}
+  ul,ol{margin:8px 0 8px 22px;padding:0}
+  li{margin:5px 0}
+  table{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#f2f5f7;font-weight:700;white-space:nowrap}
+  tr:nth-child(even) td{background:#fafbfc}
+  code{background:#f2f4f6;padding:1px 5px;border-radius:4px;font-size:12.5px;
+    font-family:Consolas,"Courier New",monospace;color:#b42318}
+  .quote{border-left:4px solid var(--brand);background:var(--brand-soft);
+    padding:14px 18px;border-radius:0 8px 8px 0;margin:14px 0;font-weight:600}
+  .warn{border-left:4px solid var(--amber);background:var(--amber-soft);
+    padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;font-size:14px}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;
+    border-radius:999px;margin-right:6px}
+  .p0{background:var(--red-soft);color:var(--red)}
+  .p1{background:var(--amber-soft);color:var(--amber)}
+  .p2{background:var(--blue-soft);color:var(--blue)}
+  .new{background:var(--purple-soft);color:var(--purple)}
+  .ok{background:var(--brand-soft);color:var(--brand)}
+  pre{background:#1f2329;color:#e8eaed;padding:16px 18px;border-radius:8px;
+    overflow-x:auto;font-size:12.5px;line-height:1.6}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fcfcfd}
+  .card ul{margin:8px 0 0 18px;font-size:13.5px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:20px 0}
+  @media(max-width:820px){nav{position:static}h1{font-size:24px}
+    section{padding:18px 16px}table{font-size:12px;display:block;overflow-x:auto}
+    .two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="kicker">DEV-PLAN · v1.0 · 可落地执行</span>
+  <h1>旺财发票打印助手 · 开发计划与全流程测试方案</h1>
+  <p class="tagline">需求评审 → 用例设计 → 单元 → 集成 → 系统 → 回归 → 验收 · 与 PRD v0.1 逐项追踪</p>
+  <div class="warn"><b>追踪基线：PRD v0.1（需求定稿）</b>，权威来源 <code>docs/PRD.md</code>；时间基准 <b>T0 = 项目启动日</b>，相对周次 W1~W16；配套 <code>docs/DEV_PLAN.md</code>。</div>
+  <div class="meta">
+    日期 <b>2026-12-17</b> ｜ 项目目录 <code>WangCai.FaPiao.Batch.Printing</code> ｜ 产品英文名 <code>WangCai.FaPiao.Batch.Print</code><br>
+    交付物 <code>docs/DEV_PLAN.md</code>（权威源） · <code>docs/DEV_PLAN.html</code>（渲染版，TC 编号一致）
+  </div>
+</header>
+
+<nav>
+  <span>快速跳转</span>
+  <a href="#s1">概述</a><a href="#s2">团队</a><a href="#s3">需求追踪</a><a href="#s4">阶段计划</a>
+  <a href="#s5">测试环境</a><a href="#s6">用例设计</a><a href="#s7">缺陷管理</a><a href="#s8">风险</a>
+  <a href="#s9">发布门禁</a>
+</nav>
+
+<section id="s1">
+<h2>1. 概述与范围</h2>
+<h3>1.1 目的</h3>
+<p>本计划把 PRD v0.1 的功能需求（FR-01~FR-12）与非功能需求（8 类）拆解为<b>需求评审 → 测试用例设计 → 单元测试 → 集成测试 → 系统测试 → 回归测试 → 验收测试</b>七个阶段的可执行任务，逐阶段明确目标、责任角色、时间节点、交付物与验收标准，并通过需求追踪矩阵（RTM，§3）实现与 PRD 的<b>逐项对应追踪</b>。</p>
+<h3>1.2 产品范围（引用 PRD）</h3>
+<div class="quote">一句话定位：文件不出本机 · 打开即用 · 单文件 HTML 可本地 / 局域网 / 互联网三档部署的<b>中国数电发票（含火车票发票）</b>批量合并打印工具。<br>适用范围：仅中国内地数电发票（全面数字化电子发票，含铁路电子客票发票〔火车票发票〕）；不支持其他国家或地区的发票 / 收据 / 税务凭证体系，也不面向收据、工资表、领料单等广义财务票据。</div>
+<h3>1.3 测试与验收基线</h3>
+<ul>
+<li>排除项须被正确拒绝：加密 PDF、扫描件无文本层、损坏文件、非数电发票类财务凭证。</li>
+<li>9 条产品原则为<b>非妥协项</b>（数据不出本机 / 单文件可分发 / 可验证 / 断网可用 / 无账号无遥测无额度 / 打印保真 / 不改变原件 / 完全 MIT / 中国数电发票专用），均须有对应验证用例（见 §3.2 与 §6）。</li>
+</ul>
+<h3>1.4 交付节奏</h3>
+<p>按子版本分三批交付：<b>Lite（M1）→ Standard（M2）→ Pro（M3）</b>，P2 体验项进入 M4。三个子版本共用一套源码与构建管线，以 feature flag 切换，测试按「增量测试 + 全量回归」推进。</p>
+</section>
+
+<section id="s2">
+<h2>2. 团队与角色职责矩阵</h2>
+<p>标准小团队配置：PM/产品 1 人、前端开发 2 人（FE-1 / FE-2）、专职测试 1 人（QA）、构建/运维 1 人（OPS）。</p>
+<table>
+<tr><th>角色</th><th>代号</th><th>核心职责</th><th>主要产出</th></tr>
+<tr><td>产品经理 / 需求负责人</td><td><b>PM</b></td><td>需求基线维护、范围裁决、需求评审主持、验收签字、UAT 组织</td><td>RTM 基线、评审纪要、验收报告、发布放行</td></tr>
+<tr><td>前端开发 A</td><td><b>FE-1</b></td><td>导入/拼版/打印导出/隐私自检/三档部署适配（FR-01~05）、核心解析逻辑</td><td>功能代码、单元测试、自测报告</td></tr>
+<tr><td>前端开发 B</td><td><b>FE-2</b></td><td>提取统计/查重/报销单/格式扩展/复制副本/排序重命名/财务三表（FR-06~12）</td><td>功能代码、单元测试、自测报告</td></tr>
+<tr><td>专职测试工程师</td><td><b>QA</b></td><td>测试计划与用例设计、环境准备、执行各层测试、缺陷管理、回归与验收支持</td><td>测试用例集、环境清单、各阶段测试报告、缺陷报告</td></tr>
+<tr><td>构建 / 运维工程师</td><td><b>OPS</b></td><td>构建管线、feature flag 三版本、CI 门禁、SHA-256、部署档环境、性能基准机</td><td>构建产物、门禁报告、部署环境、哈希清单</td></tr>
+</table>
+<h3>RACI 简表</h3>
+<p><span class="pill ok">R 执行</span><span class="pill p1">A 最终负责</span><span class="pill p2">C 协商</span><span class="pill new">I 知会</span></p>
+<table>
+<tr><th>阶段</th><th>PM</th><th>FE-1</th><th>FE-2</th><th>QA</th><th>OPS</th></tr>
+<tr><td>S1 需求评审</td><td>A/R</td><td>C</td><td>C</td><td>R</td><td>C</td></tr>
+<tr><td>S2 测试用例设计</td><td>C</td><td>C</td><td>C</td><td>A/R</td><td>C</td></tr>
+<tr><td>S3 单元测试</td><td>I</td><td>A/R</td><td>A/R</td><td>C</td><td>I</td></tr>
+<tr><td>S4 集成测试</td><td>I</td><td>R</td><td>R</td><td>C</td><td>A/R</td></tr>
+<tr><td>S5 系统测试</td><td>C</td><td>R</td><td>R</td><td>A/R</td><td>C</td></tr>
+<tr><td>S6 回归测试</td><td>C</td><td>R</td><td>R</td><td>A/R</td><td>C</td></tr>
+<tr><td>S7 验收测试</td><td>A/R</td><td>C</td><td>C</td><td>R</td><td>C</td></tr>
+</table>
+</section>
+
+<section id="s3">
+<h2>3. 需求追踪矩阵（RTM）</h2>
+<p>本矩阵是「与 PRD 逐项对应追踪」的核心：<b>每条需求至少映射一个测试用例编号、一个测试阶段、一个里程碑</b>。TC 编号规则：<code>TC-FR&lt;NN&gt;-&lt;序号&gt;</code> / <code>TC-NFR-&lt;类别&gt;-&lt;序号&gt;</code>。</p>
+<h3>3.1 功能需求 → 用例 → 阶段 → 里程碑</h3>
+<table>
+<tr><th>需求</th><th>优先级</th><th>需求要点（PRD）</th><th>覆盖用例</th><th>阶段</th><th>里程碑</th></tr>
+<tr><td><b>FR-01 文件导入</b></td><td><span class="pill p0">P0</span></td><td>拖拽/点击/文件夹选择；数电发票 PDF（含火车票发票）；≤20MB/个、≤300 个/批；内存驻留；列表管理；拒绝项提示</td><td>TC-FR01-01~05</td><td>S3/S5</td><td>M1</td></tr>
+<tr><td><b>FR-02 拼版排版</b></td><td><span class="pill p0">P0</span></td><td>2/3/4/6/10 合 1；1×1~10×10；A4/A5；边距 5mm/间隙 2mm/缩放 0.95(4联 0.90)/顶部 20pt；裁剪线/编号/横竖版/自动裁边；矢量输出</td><td>TC-FR02-01~07</td><td>S3/S5</td><td>M1</td></tr>
+<tr><td><b>FR-03 打印/导出</b></td><td><span class="pill p0">P0</span></td><td>打印预览确认；下载 PDF（时间戳+票数文件名）；打印设置提示；灰度/DPI 200·300·600/一式两份</td><td>TC-FR03-01~04</td><td>S5</td><td>M1</td></tr>
+<tr><td><b>FR-04 隐私与安全</b></td><td><span class="pill p0">P0</span></td><td>CSP 白名单；隐私自检（外发=0，拦截 fetch/XHR/beacon/WS）；隐私矩阵；不写本地存储票据；内存释放；SHA-256；三段式隐私文案</td><td>TC-FR04-01~06</td><td>S4/S5</td><td>M1</td></tr>
+<tr><td><b>FR-05 三档部署同一产物</b></td><td><span class="pill p0">P0</span></td><td>本地 file://、局域网静态服务器、互联网静态托管；同一份 HTML；零上传</td><td>TC-FR05-01~03</td><td>S4/S5</td><td>M1</td></tr>
+<tr><td><b>FR-06 信息提取与统计</b></td><td><span class="pill p1">P1</span></td><td>金额/号码/日期/销方提取；火车票发票识别乘车人、车次、行程区间、票价；实时汇总；CSV/Excel</td><td>TC-FR06-01~04</td><td>S3/S5</td><td>M2</td></tr>
+<tr><td><b>FR-07 查重</b></td><td><span class="pill p1">P1</span></td><td>号码+金额指纹；重复标红；导入本地历史台账</td><td>TC-FR07-01~03</td><td>S3/S5</td><td>M2</td></tr>
+<tr><td><b>FR-08 报销单</b></td><td><span class="pill p1">P1</span></td><td>费用/差旅两套模板；识别填充或手填；与发票合并打印；明细 Excel</td><td>TC-FR08-01~03</td><td>S5</td><td>M2</td></tr>
+<tr><td><b>FR-09 格式扩展</b></td><td><span class="pill p1">P1</span></td><td>数电票 XML 结构化解析；OFD（Standard 页面图像 / Pro 结构化，提示不保留文字层签章）；JPG/PNG/WebP 转 PDF</td><td>TC-FR09-01~04</td><td>S3/S5</td><td>M3</td></tr>
+<tr><td><b>FR-10 一键复制副本</b></td><td><span class="pill p1">P1</span></td><td>生成副本；每次合规提示 + 二次确认；仅本地记录不上传</td><td>TC-FR10-01~02</td><td>S5/S7</td><td>M3</td></tr>
+<tr><td><b>FR-11 排序与重命名</b></td><td><span class="pill p1">P1</span></td><td>按日期/金额/文件名排序；按票号/日期/金额/销方批量重命名</td><td>TC-FR11-01~02</td><td>S3/S5</td><td>M2</td></tr>
+<tr><td><b>FR-12 财务三表 Excel</b></td><td><span class="pill p1">P1</span></td><td>明细台账 + 费用分类汇总 + 查重核查表</td><td>TC-FR12-01~02</td><td>S5</td><td>M2</td></tr>
+<tr><td><b>P2 体验项</b>（无 FR 编号）</td><td><span class="pill p2">P2</span></td><td>HEIC 转 PDF；移动端/微信导入；抬头税号核验/跨月台账/验真；模板配置导入导出；English UI/无障碍；进阶选项</td><td>TC-P2-01~03</td><td>S5/S7</td><td>M4</td></tr>
+</table>
+<h3>3.2 非功能需求 → 用例 → 阶段 → 里程碑</h3>
+<table>
+<tr><th>类别</th><th>需求要点（PRD §6 原文指标）</th><th>覆盖用例</th><th>阶段</th><th>里程碑</th></tr>
+<tr><td><b>性能</b></td><td>100 张拼版 ≤10s；300 张 ≤30s；内存峰值 &lt;500MB（中端 Win PC，Chrome/Edge）</td><td>TC-NFR-PERF-01~03</td><td>S5/S7</td><td>M1/M3</td></tr>
+<tr><td><b>兼容性</b></td><td>Edge/Chrome 最近两大版本；Windows 10/11 为主、macOS 尽力；file:// 与 http(s):// 均可用</td><td>TC-NFR-COMP-01~04</td><td>S5</td><td>M1</td></tr>
+<tr><td><b>隐私</b></td><td>业务数据外发请求数=0；无第三方域名请求；无 Cookie/账号/遥测</td><td>TC-NFR-PRIV-01~03</td><td>S4/S5/S7</td><td>M1</td></tr>
+<tr><td><b>体积</b></td><td>Lite &lt;2MB / Standard 3–5MB / Pro 6–10MB；构建后按版本体积门禁</td><td>TC-NFR-SIZE-01~03</td><td>S4/S7</td><td>M1~M3</td></tr>
+<tr><td><b>可靠性</b></td><td>单张失败不影响整批</td><td>TC-NFR-REL-01~02</td><td>S3/S5</td><td>M1</td></tr>
+<tr><td><b>可维护性</b></td><td>源码模块化；构建产物单文件；核心解析逻辑有单元测试</td><td>TC-NFR-MAINT-01~02</td><td>S3/S4</td><td>M1</td></tr>
+<tr><td><b>合规</b></td><td>不修改原始发票；复制副本合规提示+二次确认；隐私政策与 MIT 许可证清晰</td><td>TC-NFR-COMPL-01~03</td><td>S5/S7</td><td>M3</td></tr>
+<tr><td><b>适用范围</b></td><td>仅数电发票含火车票发票；明确拒绝非数电发票/他国发票/非发票类财务票据并提示</td><td>TC-NFR-SCOPE-01~03</td><td>S5</td><td>M1</td></tr>
+</table>
+<div class="warn"><b>覆盖率口径</b>：FR-01~FR-12 共 12 项 + NFR 8 类，RTM 中全部有 TC 映射（详见 §6）；S1 阶段 QA 需据此核对「需求覆盖率 = 100%」并签字。</div>
+</section>
+
+<section id="s4">
+<h2>4. 全流程阶段计划（S1~S7）</h2>
+<p>每阶段统一给出：任务目标 / 责任角色 / 时间节点 / 交付物 / 准入条件 / 准出条件 / 验收标准。</p>
+
+<h3>4.1 S1 · 需求评审 <span class="pill ok">W1</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td><b>任务目标</b></td><td>冻结 PRD v0.1 需求基线；评审 12 项 FR + 8 类 NFR 的可测性、依赖与优先级；建立并确认 RTM；澄清火车票发票字段、三版本能力边界、构建门禁等易歧义点。</td></tr>
+<tr><td><b>责任角色</b></td><td>PM（A/R）、QA（R）、FE-1/FE-2/OPS（C）</td></tr>
+<tr><td><b>时间节点</b></td><td>W1</td></tr>
+<tr><td><b>交付物</b></td><td>评审纪要、RTM 基线（§3）、需求澄清清单、范围确认签字</td></tr>
+<tr><td><b>准入条件</b></td><td>PRD v0.1 定稿文档可用。</td></tr>
+<tr><td><b>准出条件</b></td><td>所有 FR/NFR 完成可测性判定；RTM 每条需求有唯一 TC 归属；歧义点全部关闭。</td></tr>
+<tr><td><b>验收标准</b></td><td>需求覆盖率 100%（12 FR + 8 NFR 均有 TC）；评审纪要有 PM 与 QA 签字；无遗留 P0 级需求疑问。</td></tr>
+</table>
+
+<h3>4.2 S2 · 测试用例设计 <span class="pill ok">W2</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td><b>任务目标</b></td><td>按 RTM 编写分层测试用例；准备样本发票集与三类部署环境方案；定义缺陷级别与度量口径。</td></tr>
+<tr><td><b>责任角色</b></td><td>QA（A/R）、PM/FE-1/FE-2/OPS（C）</td></tr>
+<tr><td><b>时间节点</b></td><td>W2（样本集准备可延续至 W3 初）</td></tr>
+<tr><td><b>交付物</b></td><td>测试用例集（含模板字段）、样本发票清单、测试环境准备清单（§5）、缺陷管理规范（§7）</td></tr>
+<tr><td><b>准入条件</b></td><td>S1 准出；RTM 基线冻结。</td></tr>
+<tr><td><b>准出条件</b></td><td>每个 TC 编号有完整用例（前置/步骤/预期/优先级/阶段）；样本集覆盖数电票 PDF、火车票发票、OFD、XML、图片及异常件；环境清单经 OPS 确认可执行。</td></tr>
+<tr><td><b>验收标准</b></td><td>用例评审通过率 100%；关键用例（外发=0、file:// 断网、100/300 张性能、三版本体积、火车票字段、复制副本确认）全部落案。</td></tr>
+</table>
+
+<h3>4.3 S3 · 单元测试 <span class="pill ok">W3~W5 / W7~W9 / W11~W13</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td><b>任务目标</b></td><td>对核心解析/拼版/提取/查重/排序逻辑做函数级单测，落实 NFR「核心解析逻辑有单元测试」；随开发增量推进。</td></tr>
+<tr><td><b>责任角色</b></td><td>FE-1（A/R，FR-01~05 相关）、FE-2（A/R，FR-06~12 相关）、QA（C，用例与覆盖率复核）</td></tr>
+<tr><td><b>时间节点</b></td><td>W3~W5（M1 开发）、W7~W9（M2）、W11~W13（M3），与开发并行</td></tr>
+<tr><td><b>交付物</b></td><td>单元测试代码与报告、核心模块覆盖率报告</td></tr>
+<tr><td><b>准入条件</b></td><td>对应模块接口与函数可调用；单测框架就绪（OPS）。</td></tr>
+<tr><td><b>准出条件</b></td><td>核心解析/拼版/提取/查重模块单测全部通过；无阻断/严重级单测缺陷遗留。</td></tr>
+<tr><td><b>验收标准</b></td><td>核心模块行覆盖率目标 ≥80%；单测通过率 100%；覆盖率报告纳入构建产物归档。</td></tr>
+</table>
+
+<h3>4.4 S4 · 集成测试 <span class="pill ok">W6 / W10 / W14 初</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td><b>任务目标</b></td><td>验证单文件构建产物、feature flag 三版本、CI 三门禁、隐私自检与各模块集成后的协同；打通三档部署。</td></tr>
+<tr><td><b>责任角色</b></td><td>OPS（A/R）、FE-1/FE-2（R）、QA（C）、PM（I）</td></tr>
+<tr><td><b>时间节点</b></td><td>W6（M1 集成）、W10（M2）、W14 初（M3）</td></tr>
+<tr><td><b>交付物</b></td><td>三版本构建产物、CI 门禁报告（外链/网络调用/SHA-256/体积）、集成测试报告</td></tr>
+<tr><td><b>准入条件</b></td><td>S3 对应模块单测通过；构建管线与 feature flag 配置就绪。</td></tr>
+<tr><td><b>准出条件</b></td><td>三版本均构建成功；CI 门禁全绿（无 <code>http(s)://</code> 外链、无业务 <code>fetch</code>/<code>XHR</code>、SHA-256 已生成、体积达标）；隐私自检外发计数=0；file:// 下 worker 与打印可用。</td></tr>
+<tr><td><b>验收标准</b></td><td>门禁零违规；三档部署同一份 HTML 行为一致；集成缺陷严重级清零。</td></tr>
+</table>
+
+<h3>4.5 S5 · 系统测试 <span class="pill ok">W6 / W11 / W14</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td><b>任务目标</b></td><td>端到端验证 M1~M3 全部功能与非功能指标：功能、性能、兼容性、隐私、体积、可靠性、合规、适用范围。</td></tr>
+<tr><td><b>责任角色</b></td><td>QA（A/R）、FE-1/FE-2（R，缺陷修复）、OPS（C，环境）、PM（C）</td></tr>
+<tr><td><b>时间节点</b></td><td>W6（M1 系统测试）、W11（M2）、W14（M3）</td></tr>
+<tr><td><b>交付物</b></td><td>系统测试报告、性能指标实测记录、兼容性矩阵结果、隐私/体积门禁证据</td></tr>
+<tr><td><b>准入条件</b></td><td>S4 准出；测试环境与样本集就绪（§5）。</td></tr>
+<tr><td><b>准出条件</b></td><td>M1~M3 各自验收条件全部满足；阻断/严重缺陷清零；性能与体积指标达标。</td></tr>
+<tr><td><b>验收标准</b></td><td>100 张 ≤10s、300 张 ≤30s、内存 &lt;500MB；外发=0；Lite&lt;2MB/Standard 3–5MB/Pro 6–10MB；印章二维码清晰；火车票字段提取正确；重复票被拦截；混合格式同批排版成功。</td></tr>
+</table>
+
+<h3>4.6 S6 · 回归测试 <span class="pill ok">W10 / W14~W15</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td><b>任务目标</b></td><td>每次增量后回归既有功能；M2/M3 交付前执行全量回归；缺陷修复后重测并做关联影响分析。</td></tr>
+<tr><td><b>责任角色</b></td><td>QA（A/R）、FE-1/FE-2（R）、OPS（C）</td></tr>
+<tr><td><b>时间节点</b></td><td>W10（M2 增量回归）、W14~W15（M3 增量 + 全量）、发布前最终回归</td></tr>
+<tr><td><b>交付物</b></td><td>回归测试报告、缺陷重测记录、遗留缺陷清单与趋势</td></tr>
+<tr><td><b>准入条件</b></td><td>对应里程碑功能开发完成且 S5 系统测试执行过一轮。</td></tr>
+<tr><td><b>准出条件</b></td><td>全量回归用例通过率 100%；已修复缺陷重测通过；无新增严重级回归缺陷。</td></tr>
+<tr><td><b>验收标准</b></td><td>核心路径（导入→拼版→打印/导出→隐私自检）零回归；三版本关键能力均回测；回归缺陷趋势收敛。</td></tr>
+</table>
+
+<h3>4.7 S7 · 验收测试 <span class="pill ok">W16</span></h3>
+<table>
+<tr><th>项</th><th>内容</th></tr>
+<tr><td><b>任务目标</b></td><td>按 PRD 里程碑验收条件与 NFR 硬指标做发布验收；组织 UAT；完成合规与开源许可核对；PM 放行。</td></tr>
+<tr><td><b>责任角色</b></td><td>PM（A/R）、QA（R）、FE-1/FE-2/OPS（C）</td></tr>
+<tr><td><b>时间节点</b></td><td>W16（M1/M2 可在各自里程碑末做小验收，最终发布验收在 W16）</td></tr>
+<tr><td><b>交付物</b></td><td>验收测试报告、UAT 清单与结果、发布放行单、SHA-256 最终清单、隐私政策与 LICENSE 核验记录</td></tr>
+<tr><td><b>准入条件</b></td><td>S6 准出；无阻断/严重缺陷；发布候选版本（RC）产出。</td></tr>
+<tr><td><b>准出条件</b></td><td>验收清单逐项通过；UAT 通过；合规项（不修改原件、复制副本确认、MIT、隐私三段式文案）核验通过。</td></tr>
+<tr><td><b>验收标准</b></td><td>需求覆盖率 100%；外发=0；性能/体积/兼容性指标达标；M1~M4 验收条件满足；严重缺陷清零；PM 签署发布放行。</td></tr>
+</table>
+
+<h3>4.8 总体排期（W1~W16，对齐 M1~M4）</h3>
+<p>T0 = 项目启动日；Wn 为第 n 周。开发与测试并行交织，里程碑落点以各版本准出为准。</p>
+<table>
+<tr><th>周次</th><th>主要活动</th><th>阶段</th><th>里程碑</th></tr>
+<tr><td>W1</td><td>需求评审、RTM 冻结</td><td>S1</td><td>—</td></tr>
+<tr><td>W2</td><td>测试用例设计、样本集与环境准备</td><td>S2</td><td>—</td></tr>
+<tr><td>W3~W5</td><td>Lite 开发（FR-01~05）+ 单测；W5 末构建</td><td>S3</td><td>向 M1 收敛</td></tr>
+<tr><td>W6</td><td>Lite 集成 + 系统测试（file:// 首日验证）</td><td>S4/S5</td><td><b>M1 准出</b></td></tr>
+<tr><td>W7~W9</td><td>Standard 开发（FR-06~08/11/12）+ 单测</td><td>S3</td><td>向 M2 收敛</td></tr>
+<tr><td>W10</td><td>Standard 集成 + 系统测试 + 增量回归</td><td>S4/S5/S6</td><td><b>M2 准出</b></td></tr>
+<tr><td>W11~W13</td><td>Pro 开发（FR-09/10 + Pro 档）+ 单测</td><td>S3</td><td>向 M3 收敛</td></tr>
+<tr><td>W14</td><td>Pro 集成 + 系统测试；全量回归启动</td><td>S4/S5/S6</td><td>—</td></tr>
+<tr><td>W15</td><td>全量回归、缺陷重测、三档部署与合规核验</td><td>S6</td><td><b>M3 准出</b></td></tr>
+<tr><td>W16</td><td>验收测试、UAT、发布放行；P2 项纳入 M4 待迭代</td><td>S7</td><td><b>M4 规划 / 发布</b></td></tr>
+</table>
+</section>
+
+<section id="s5">
+<h2>5. 测试环境准备</h2>
+<table>
+<tr><th>环境项</th><th>配置要求</th><th>用途</th><th>责任</th><th>就绪节点</th></tr>
+<tr><td>浏览器矩阵</td><td>Chrome、Edge 最近两个大版本；Windows 10/11 为主；macOS 尽力覆盖</td><td>兼容性测试 TC-NFR-COMP</td><td>OPS</td><td>W2</td></tr>
+<tr><td>本地档（file://）</td><td>双击 HTML 直接运行；断网状态；验证 worker（Blob URL）与打印</td><td>FR-05、隐私、file:// 用例</td><td>OPS/QA</td><td>W2 准备、W6 验证</td></tr>
+<tr><td>局域网档</td><td>nginx 或 <code>python -m http.server</code> 静态托管同一 HTML</td><td>FR-05 局域网档</td><td>OPS</td><td>W2</td></tr>
+<tr><td>互联网档</td><td>GitHub Pages 静态托管演示站（零上传验证）</td><td>FR-05 互联网档、隐私</td><td>OPS</td><td>W2</td></tr>
+<tr><td>CI 构建环境</td><td>Vite/esbuild + singlefile；feature flag 三版本脚本；门禁脚本（外链/网络调用/SHA-256/体积）</td><td>S4 集成、S7 发布</td><td>OPS</td><td>W3</td></tr>
+<tr><td>性能基准机</td><td>中端 Windows PC（Chrome/Edge），固定测试集 100/300 张</td><td>TC-NFR-PERF</td><td>OPS/QA</td><td>W3</td></tr>
+<tr><td>样本发票集</td><td>见下方清单，含正常件与异常件；脱敏处理</td><td>全阶段</td><td>QA/PM</td><td>W2~W3</td></tr>
+</table>
+<h3>样本发票集清单（脱敏、本地存放、不外发）</h3>
+<ul>
+<li><b>数电发票 PDF</b>：含文本层标准件（增值税专票/普票形态），多张不同金额/日期/销方。</li>
+<li><b>火车票发票</b>：铁路电子客票发票 PDF（含乘车人、车次、行程区间、票价字段）。</li>
+<li><b>版式与扩展格式</b>：OFD（Standard 页面图像 / Pro 结构化）、数电票 XML、JPG/PNG/WebP 图片、HEIC（Pro）。</li>
+<li><b>异常件</b>：加密 PDF、扫描件无文本层、损坏文件、非数电发票类财务凭证（收据/工资表等）、其他国家/地区发票样本。</li>
+<li><b>专用样本</b>：重复票（同号码+金额）用于查重；同票多份用于复制副本合规确认。</li>
+</ul>
+</section>
+
+<section id="s6">
+<h2>6. 测试用例设计要点</h2>
+<h3>6.1 分层设计重点</h3>
+<table>
+<tr><th>层级</th><th>设计重点</th><th>对应阶段</th></tr>
+<tr><td>单元测试</td><td>纯函数与模块：拼版布局计算、字段解析（金额/号码/日期/销方/火车票字段）、指纹查重、排序重命名、XML/OFD 解析</td><td>S3</td></tr>
+<tr><td>集成测试</td><td>模块协同、构建产物、feature flag 三版本、CI 门禁、隐私自检面板联动</td><td>S4</td></tr>
+<tr><td>系统测试</td><td>端到端业务流程 + 8 类 NFR，按角色场景串联</td><td>S5</td></tr>
+<tr><td>回归测试</td><td>核心路径 + 已修缺陷 + 跨版本关键能力</td><td>S6</td></tr>
+<tr><td>验收测试</td><td>PRD 里程碑验收条件 + NFR 硬指标 + UAT 场景 + 合规核验</td><td>S7</td></tr>
+</table>
+<h3>6.2 用例模板字段</h3>
+<p><code>用例编号 | 关联需求(FR/NFR) | 用例标题 | 优先级 | 测试阶段 | 前置条件 | 测试步骤 | 预期结果 | 实际结果 | 状态 | 备注</code></p>
+<h3>6.3 关键用例示例</h3>
+<table>
+<tr><th>用例</th><th>关联需求</th><th>阶段</th><th>预期要点</th></tr>
+<tr><td>TC-FR04-01 隐私外发监测</td><td>FR-04 / NFR-PRIV</td><td>S4/S5</td><td>全流程外发计数=0；拦截记录为空；自检面板显示「外发 0 次」</td></tr>
+<tr><td>TC-FR05-01 file:// 断网可用</td><td>FR-05 / NFR-COMP</td><td>S5</td><td>断网双击 HTML 可用；worker 与打印正常；无联网加载</td></tr>
+<tr><td>TC-NFR-PERF-01 性能基准</td><td>NFR-PERF</td><td>S5</td><td>100 张 ≤10s；300 张 ≤30s；内存峰值 &lt;500MB</td></tr>
+<tr><td>TC-NFR-SIZE-01~03 体积门禁</td><td>NFR-SIZE</td><td>S4/S7</td><td>Lite&lt;2MB / Standard 3–5MB / Pro 6–10MB，超限构建失败</td></tr>
+<tr><td>TC-FR06-03 火车票字段提取</td><td>FR-06</td><td>S5</td><td>正确识别乘车人、车次、行程区间、票价并汇总</td></tr>
+<tr><td>TC-FR07-02 查重拦截</td><td>FR-07</td><td>S5</td><td>同号码+金额重复票标红并提示</td></tr>
+<tr><td>TC-FR10-02 复制副本合规</td><td>FR-10 / NFR-COMPL</td><td>S5/S7</td><td>每次弹合规提示且需二次确认；仅本地记录不上传</td></tr>
+<tr><td>TC-NFR-SCOPE-02 异常件拒绝</td><td>NFR-SCOPE</td><td>S5</td><td>加密/无文本层/损坏/非发票凭证均给出明确拒绝提示</td></tr>
+<tr><td>TC-FR02-04 打印保真</td><td>FR-02 / 原则6</td><td>S5</td><td>矢量输出下印章、二维码、细线清晰，无位图糊化</td></tr>
+</table>
+</section>
+
+<section id="s7">
+<h2>7. 缺陷管理流程</h2>
+<h3>7.1 严重级别</h3>
+<table>
+<tr><th>级别</th><th>定义</th><th>处理优先级</th></tr>
+<tr><td>阻断（Blocker）</td><td>核心路径不可用 / 隐私外发&gt;0 / 构建门禁失败</td><td><span class="pill p0">立即修复，停止发布</span></td></tr>
+<tr><td>严重（Critical）</td><td>主要功能错误、性能指标不达标、体积超限</td><td><span class="pill p0">本里程碑内修复</span></td></tr>
+<tr><td>一般（Major）</td><td>次要功能异常、边界场景错误</td><td><span class="pill p1">排期修复</span></td></tr>
+<tr><td>轻微（Minor）</td><td>文案/样式/体验瑕疵</td><td><span class="pill p2">择机修复</span></td></tr>
+</table>
+<h3>7.2 状态流转与其他约定</h3>
+<ul>
+<li><b>状态流转</b>：<code>新建 → 指派 → 修复中 → 待验证 → 关闭</code>；验证不通过则 <code>待验证 → 重开 → 修复中</code>。关闭需 QA 确认并附证据。</li>
+<li><b>提交要素</b>：缺陷编号（BUG-XXX）、标题、关联 TC 与需求、环境（浏览器/版本/部署档）、复现步骤、预期/实际、截图或日志、严重级别、责任人。</li>
+<li><b>工具与命名</b>：统一缺陷跟踪表/仓库 Issue；编号 <code>BUG-序号</code>；每日站会同步，QA 维护看板。</li>
+<li><b>修复 SLA</b>：阻断 ≤1 工作日；严重 ≤3 工作日；一般 ≤1 迭代；轻微排期。</li>
+<li><b>准入准出门禁</b>：进入系统测试前阻断/严重缺陷清零；进入验收/发布前阻断/严重缺陷清零、一般缺陷有明确处置结论。</li>
+<li><b>度量</b>：缺陷密度、遗留缺陷趋势、重开率、平均修复时长，按里程碑出具趋势图。</li>
+</ul>
+</section>
+
+<section id="s8">
+<h2>8. 风险应对措施</h2>
+<p>以 PRD §12 八项风险为基线，补充测试/排期风险；逐项给出触发信号、应对与责任人。</p>
+<table>
+<tr><th>风险</th><th>触发信号</th><th>应对措施</th><th>责任人</th></tr>
+<tr><td>「零外发」被质疑是口号</td><td>自检面板异常/用户质疑</td><td>CSP 硬约束 + 自检面板 + MIT 源码 + 发布包哈希 + 隐私矩阵五重证据；TC-FR04 必测</td><td>PM/OPS</td></tr>
+<tr><td>三子版本维护成本上升</td><td>版本行为不一致、分叉</td><td>feature flag + 单源码树 + 三条 build script，禁止分叉；CI 体积门禁 + 跨版本回归</td><td>OPS/FE</td></tr>
+<tr><td>file:// 下 Worker/打印受限</td><td>本地档首用失败</td><td>M1 首日即验证，Worker 走 Blob URL；TC-FR05-01 设为准出门禁</td><td>FE-1/QA</td></tr>
+<tr><td>扫描件/无文本层无法识别</td><td>用户误解可识别</td><td>导入时明确提示；Lite 专注拼版，Standard/Pro 才识别；TC-NFR-SCOPE 验证</td><td>FE/PM</td></tr>
+<tr><td>AI/OCR 模型联网加载</td><td>发现联网请求</td><td>不引入联网模型；全部离线内联；构建后审计网络请求，门禁零违规</td><td>OPS</td></tr>
+<tr><td>MD5 副本被用于重复报销</td><td>合规争议</td><td>强提示 + 二次确认 + 日志仅本地；TC-FR10-02 与合规核验</td><td>PM/FE-2</td></tr>
+<tr><td>大厂跟进「本地优先」</td><td>差异化收窄</td><td>强化「可验证 + 无额度 + MIT + 单文件」组合验证与叙事</td><td>PM</td></tr>
+<tr><td>竞品许可收紧反衬我们 MIT</td><td>正面机会</td><td>README 与官网突出 MIT；发布前核验 LICENSE 与隐私政策</td><td>PM/OPS</td></tr>
+<tr><td><b>样本发票集不足</b>（补充）</td><td>关键格式缺样本</td><td>W2 起由 PM/QA 收集脱敏样本，覆盖数电票/火车票/OFD/XML/图片与异常件</td><td>PM/QA</td></tr>
+<tr><td><b>环境差异致兼容性问题</b>（补充）</td><td>某浏览器/版本失败</td><td>浏览器矩阵早建（W2），每版本跑冒烟；macOS 尽力覆盖并记录</td><td>OPS/QA</td></tr>
+<tr><td><b>回归范围蔓延</b>（补充）</td><td>回归用例膨胀超期</td><td>核心路径最小集 + 变更影响分析圈定范围，全量回归仅关键里程碑</td><td>QA</td></tr>
+<tr><td><b>性能/体积不达标</b>（补充）</td><td>实测超限</td><td>每版本体积门禁提前到 S4；性能基准机固定化，超限即裁剪 feature 并复测</td><td>OPS/FE</td></tr>
+</table>
+</section>
+
+<section id="s9">
+<h2>9. 度量与发布门禁汇总</h2>
+<p>发布前须逐项满足以下可量化准出条件（S7 统一核验）：</p>
+<table>
+<tr><th>门禁项</th><th>阈值 / 要求</th><th>来源</th><th>核验阶段</th></tr>
+<tr><td>需求覆盖率</td><td>100%（FR-01~12 + NFR 8 类全覆盖）</td><td>本计划 RTM</td><td>S1/S7</td></tr>
+<tr><td>外发请求数</td><td>= 0，无第三方域名请求</td><td>PRD 隐私</td><td>S4/S5/S7</td></tr>
+<tr><td>性能</td><td>100 张 ≤10s；300 张 ≤30s；内存 &lt;500MB</td><td>PRD §6</td><td>S5/S7</td></tr>
+<tr><td>体积</td><td>Lite&lt;2MB / Standard 3–5MB / Pro 6–10MB</td><td>PRD §6</td><td>S4/S7</td></tr>
+<tr><td>file:// 可用</td><td>断网双击可用，worker/打印正常</td><td>FR-05</td><td>S5</td></tr>
+<tr><td>兼容性</td><td>Chrome/Edge 近两版通过冒烟</td><td>PRD §6</td><td>S5</td></tr>
+<tr><td>可靠性</td><td>单张失败不影响整批</td><td>PRD §6</td><td>S5</td></tr>
+<tr><td>核心模块单测覆盖率</td><td>≥80%，通过率 100%</td><td>本计划 S3</td><td>S3/S4</td></tr>
+<tr><td>CI 门禁</td><td>无外链、无业务网络调用、SHA-256 生成、体积门禁全绿</td><td>PRD §7.3</td><td>S4/S7</td></tr>
+<tr><td>缺陷</td><td>阻断/严重缺陷清零；一般缺陷有处置结论</td><td>本计划 §7</td><td>S6/S7</td></tr>
+<tr><td>合规</td><td>不修改原件；复制副本二次确认；MIT 与隐私政策齐备</td><td>PRD 原则/§10</td><td>S7</td></tr>
+</table>
+<div class="warn">本计划与 <code>docs/PRD.md</code> v0.1 配套使用；需求变更时以 PM 发起、QA 同步更新 RTM 与用例、OPS 同步更新门禁为准。</div>
+</section>
+
+<footer>
+旺财发票打印助手 · 开发计划与全流程测试方案 v1.0 ｜ 追踪基线 PRD v0.1 ｜ T0=项目启动日 · W1~W16
+</footer>
+
+</div>
+</body>
+</html>

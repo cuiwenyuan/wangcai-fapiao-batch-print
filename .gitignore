@@ -1,0 +1,20 @@
+# ── 官方构建产物 = 付费商品本体，严禁入库（MIT 开源的是源码，构建分发是收费项） ──
+dist/
+
+# ── 授权证书生成器：仅限授权方本地使用，公开 = 任何人可伪造证书 ──
+docs/tools/license-cert.html
+
+# ── 爱发电销售物料：店铺文案与价格策略 ──
+docs/afdian/
+
+# ── 真实发票样本（隐私；invoice-1~4.pdf 为合成夹具，可入库） ──
+test/fixtures/didi-invoice-*.pdf
+
+# ── 依赖与构建中间产物（.build/vendor 除外：自编译 build.pl 需要第三方库） ──
+node_modules/
+.build/*
+!.build/vendor/
+
+# ── IDE / 会话数据 ──
+.workbuddy/
+.codebuddy/
