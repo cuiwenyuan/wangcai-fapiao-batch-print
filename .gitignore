@@ -7,6 +7,10 @@ docs/tools/license-cert.html
 # ── 微信推文宣传物料：仅私有库，严禁进公开库 ──
 docs/wechat-launch-post*.html
 docs/wechat-launch-post/
+docs/wechat-cover.html
+docs/wechat-cover/
+docs/wechat-moments-grid.html
+docs/wechat-moments-grid/
 *.miora
 
 # ── 爱发电销售物料：店铺文案与价格策略 ──

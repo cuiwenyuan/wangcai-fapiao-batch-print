@@ -9,7 +9,7 @@ use warnings;
 use File::Basename qw(dirname);
 use Digest::SHA qw(sha256_hex);
 my $ROOT = dirname(__FILE__);
-my $VER  = 'v1.0.2026.1218';
+my $VER  = 'v1.0.2026.12.19';
 
 sub slurp {
     my ($p) = @_;
