@@ -134,6 +134,7 @@
           try {
             var info = await WCF.PdfText.inspect(f.bytes);
             var rec2 = WCF.Extract.parseText(info.text);
+            if (WCF.Extract.applyFilenameHints) WCF.Extract.applyFilenameHints(rec2, f.name);
             rec2.name = f.name; rec2.size = f.size; rec2.pageCount = info.pageCount || 1;
             f.record = rec2;
           } catch (e) {

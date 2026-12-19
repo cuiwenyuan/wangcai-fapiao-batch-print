@@ -21,7 +21,7 @@
       return WCF.Extract && WCF.Extract.categoryOf ? WCF.Extract.categoryOf(r) :
         (r.isTrain ? '交通-铁路' : (r.isRide ? '交通-打车' : '其他'));
     }
-    var traffic = ['交通-铁路', '交通-打车', '交通-加油'];
+    var traffic = ['交通-铁路', '交通-打车', '交通-飞机', '交通-加油'];
     var rows = tpl.fields.map(function (f) {
       var v;
       if (/金额合计/.test(f)) v = Number(total.toFixed(2));

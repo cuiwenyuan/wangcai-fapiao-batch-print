@@ -154,6 +154,33 @@ ok('ride keeps its category', WCF.Extract.categoryOf({ isRide: true }) === '交�
 ok('train keeps its category', WCF.Extract.categoryOf({ isTrain: true, train: 'G101' }) === '交通-铁路');
 ok('category label train', WCF.Extract.categoryLabel({ isTrain: true, train: 'G101' }) === '铁路电子客票/G101');
 ok('category label fuel', WCF.Extract.categoryLabel({ category: '交通-加油' }) === '加油发票');
+ok('flight category from text', WCF.Extract.parseText('电子发票 机票 航空运输 ¥100.00').category === '交通-飞机');
+ok('flight label', WCF.Extract.categoryLabel({ category: '交通-飞机' }) === '航空运输发票');
+
+// 扫描件/乱码文本层：金额取合计、松散日期、文件名兜底代码与号码
+const scanText = '2022  02  21 587/0+--<02/2+4>4*2>21+--/7 7*1462*4/>24682485060-87/>6 ' +
+  '913101146810184161 ¥185.84 ¥24.16 ¥210.00 91310000834486035U';
+const scanRec = WCF.Extract.parseText(scanText);
+ok('scan amount uses total', scanRec.amount === 210, '' + scanRec.amount);
+ok('scan loose date', scanRec.date === '2022-02-21', scanRec.date);
+const scanHint = WCF.Extract.applyFilenameHints(Object.assign({}, scanRec), '加油.031002100711_59931840.pdf');
+ok('filename invoice number', scanHint.number === '59931840', scanHint.number);
+ok('filename invoice code', scanHint.code === '031002100711', scanHint.code);
+ok('filename category', scanHint.category === '交通-加油', scanHint.category);
+
+// 标签集中、值集中的数电票版式：销方/买方按公司名顺序回退
+const groupedText = '电子发票（普通发票） 发票号码： 开票日期： 销 售 方 信 息 ' +
+  '统一社会信用代码/纳税人识别号： 名称： 购 买 方 信 息 统一社会信用代码/纳税人识别号： 名称： ' +
+  '26317000004296501437 2026年11月27日畅博电子（上海）有限公司 913101156073629215 ' +
+  '上海华程西南国际旅行社有限公司 91310105134638405A *生产生活服务*旅游服务 ¥1217.00';
+const grouped = WCF.Extract.parseText(groupedText);
+ok('grouped number', grouped.number === '26317000004296501437', grouped.number);
+ok('grouped date', grouped.date === '2026-11-27', grouped.date);
+ok('grouped seller', /畅博电子/.test(grouped.seller || ''), grouped.seller);
+ok('grouped buyer', /上海华程西南国际旅行社有限公司/.test(grouped.buyer || ''), grouped.buyer);
+ok('grouped amount', grouped.amount === 1217, '' + grouped.amount);
+const flightHint = WCF.Extract.applyFilenameHints(Object.assign({}, grouped), '机票-电子普通发票.pdf');
+ok('flight category from filename', flightHint.category === '交通-飞机', flightHint.category);
 
 // ---------- Dedup ----------
 const recs = [{ number: 'A1', amount: 10 }, { number: 'A2', amount: 20 }, { number: 'A1', amount: 10 }];

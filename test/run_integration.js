@@ -120,15 +120,16 @@ const driver = `
     const rdoc = await PL.PDFDocument.load(rpdf);
     __report('reimburse pdf 1 page', rdoc.getPageCount() === 1, '' + rdoc.getPageCount());
 
-    // 新分类进入差旅报销单：加油计入交通费，住宿单列，通讯不计交通
+    // 新分类进入差旅报销单：加油/机票计入交通费，住宿单列，通讯不计交通
     const rdata2 = WCF.Reimburse.buildRows([
       { amount: 100, category: '交通-加油' },
+      { amount: 300, category: '交通-飞机' },
       { amount: 200, category: '住宿费' },
       { amount: 50, category: '通讯费' }
     ], 'travel');
     const traffic2 = rdata2.rows.find(x => x[0] === '交通费');
     const lodging2 = rdata2.rows.find(x => x[0] === '住宿费');
-    __report('reimburse 交通费含加油', traffic2 && traffic2[1] === 100, JSON.stringify(rdata2.rows));
+    __report('reimburse 交通费含加油和机票', traffic2 && traffic2[1] === 400, JSON.stringify(rdata2.rows));
     __report('reimburse 住宿费单列', lodging2 && lodging2[1] === 200, JSON.stringify(rdata2.rows));
   } catch (e) {
     __report('pdf merge flow', false, e.message);
