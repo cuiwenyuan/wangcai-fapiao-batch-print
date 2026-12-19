@@ -4,6 +4,11 @@ dist/
 # ── 授权证书生成器：仅限授权方本地使用，公开 = 任何人可伪造证书 ──
 docs/tools/license-cert.html
 
+# ── 微信推文宣传物料：仅私有库，严禁进公开库 ──
+docs/wechat-launch-post*.html
+docs/wechat-launch-post/
+*.miora
+
 # ── 爱发电销售物料：店铺文案与价格策略 ──
 docs/afdian/
 
