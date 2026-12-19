@@ -45,7 +45,7 @@ const driver = `
   const proto = PL.PDFPage.prototype;
   const origDraw = proto.drawPage;
   proto.drawPage = function (embedded, opts) {
-    drawCalls.push({ w: opts.width, h: opts.height });
+    drawCalls.push({ x: opts.x, y: opts.y, w: opts.width, h: opts.height });
     return origDraw.apply(this, arguments);
   };
 
@@ -81,9 +81,18 @@ const driver = `
       pg.getWidth().toFixed(1)+'x'+pg.getHeight().toFixed(1));
 
     const src6 = await makeSource(6);
+    drawCalls.length = 0;
     const merged6 = await WCF.PdfEngine.merge([{ bytes: src6, name: 't6.pdf' }], { rows: 2, cols: 2 });
     const doc6 = await PL.PDFDocument.load(merged6);
     __report('6 pages -> 2 sheets', doc6.getPageCount() === 2, '' + doc6.getPageCount());
+    // 多 PDF / 多页回归：第二张 A4 的格位必须落在页面内，且与第一张同位置复用
+    __report('6 pages all draws within A4', drawCalls.length === 6 &&
+      drawCalls.every(d => d.x >= 0 && d.y >= 0 && d.x + d.w <= 595.28 + 0.5 && d.y + d.h <= 841.89 + 0.5),
+      JSON.stringify(drawCalls));
+    __report('6 pages second sheet reuses first sheet coords', drawCalls.length === 6 &&
+      Math.abs(drawCalls[4].x - drawCalls[0].x) < 0.01 && Math.abs(drawCalls[4].y - drawCalls[0].y) < 0.01 &&
+      Math.abs(drawCalls[5].x - drawCalls[1].x) < 0.01 && Math.abs(drawCalls[5].y - drawCalls[1].y) < 0.01,
+      JSON.stringify(drawCalls));
 
     const mergedDup = await WCF.PdfEngine.merge([{ bytes: src, name: 't.pdf' }], { rows: 2, cols: 2, dup: true });
     const docDup = await PL.PDFDocument.load(mergedDup);

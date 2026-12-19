@@ -40,6 +40,12 @@ ok('layout 4in1 scale=0.90', WCF.Layout.compute({ pageCount: 4, rows: 2, cols: 2
 ok('layout 6in1 scale=0.95', L.scale === 0.95);
 const L2 = WCF.Layout.compute({ pageCount: 4, rows: 2, cols: 2 });
 ok('layout cells in bounds', L2.cells.every(c => c.x >= 0 && c.y >= 0 && c.x + c.w <= L2.pageW + 0.01 && c.y + c.h <= L2.pageH + 0.01));
+// 多张 A4：第二张起必须复用同一套格位，不能让行号继续增大把 y 推成负值（多 PDF 空白页回归）
+const LMulti = WCF.Layout.compute({ pageCount: 6, rows: 2, cols: 2 });
+ok('layout multi-sheet cells in bounds', LMulti.cells.every(c => c.x >= 0 && c.y >= 0 && c.x + c.w <= LMulti.pageW + 0.01 && c.y + c.h <= LMulti.pageH + 0.01));
+const sameCell = (a, b) => approx(a.x, b.x) && approx(a.y, b.y) && approx(a.w, b.w) && approx(a.h, b.h);
+ok('layout second sheet repeats first sheet coords',
+  sameCell(LMulti.cells[4], LMulti.cells[0]) && sameCell(LMulti.cells[5], LMulti.cells[1]));
 const L3 = WCF.Layout.compute({ pageCount: 2, rows: 2, cols: 1, paper: 'A5', orientation: 'landscape' });
 ok('layout A5 landscape', approx(L3.pageW, 595.28) && approx(L3.pageH, 419.53), L3.pageW + ',' + L3.pageH);
 const f = WCF.Layout.fit(100, 100, { x: 0, y: 0, w: 100, h: 200 }, 1);

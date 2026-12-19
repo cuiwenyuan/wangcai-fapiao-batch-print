@@ -53,7 +53,10 @@
 
     var cells = [];
     for (var i = 0; i < (o.pageCount | 0); i++) {
-      var r = Math.floor(i / cols), c = i % cols;
+      /* 行号按每张目标纸取模：全局第 i 页可能落在第 2 张以后的 A4，
+         若直接用 floor(i/cols) 作行号，y 会越过页面顶部变成负值，后续页全空白。 */
+      var rGlobal = Math.floor(i / cols), c = i % cols;
+      var r = rGlobal % rows;
       cells.push({
         index: i, row: r, col: c,
         x: marginPt + c * (cellW + gapPt),
