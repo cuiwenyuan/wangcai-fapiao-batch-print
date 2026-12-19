@@ -28,6 +28,49 @@
     fare: [/(?:票价|金额)[：:¥￥\s]*([\d,]+\.\d{2})/]
   };
 
+  /* 费用分类：先判火车票/打车（强特征），再按销方与货物服务名称关键词归类；
+     购买方名称不参与分类，避免「购方中国移动」把办公采购票误判成通讯费。 */
+  var CATEGORIES = {
+    TRAIN: '交通-铁路', RIDE: '交通-打车', FUEL: '交通-加油',
+    TELECOM: '通讯费', SHOPPING: '办公/采购', LODGING: '住宿费',
+    DINING: '餐饮费', OTHER: '其他'
+  };
+  var CATEGORY_RULES = [
+    { category: CATEGORIES.FUEL, label: '加油发票', re: /加油|汽油|柴油|成品油|中国石化|中石化|中国石油|中石油|壳牌|shell|\bbp\b|加油站/i },
+    { category: CATEGORIES.TELECOM, label: '通讯费发票', re: /中国移动|中国联通|中国电信|中国广电|通信服务|话费|宽带|手机费|流量费|蜂窝移动/ },
+    { category: CATEGORIES.LODGING, label: '住宿费发票', re: /酒店|宾馆|旅馆|住宿|民宿|客房/ },
+    { category: CATEGORIES.SHOPPING, label: '办公采购发票', re: /京东|淘宝|天猫|苏宁|沃尔玛|永辉|大润发|拼多多|阿里巴巴|超市|百货|办公用品|文具|电子商务|网络购物|购物/ },
+    { category: CATEGORIES.DINING, label: '餐饮费发票', re: /餐饮|餐厅|饭店|酒楼|美食|食品/ }
+  ];
+
+  function categoryOf(rec) {
+    rec = rec || {};
+    if (rec.isTrain) return CATEGORIES.TRAIN;
+    if (rec.isRide) return CATEGORIES.RIDE;
+    return rec.category || CATEGORIES.OTHER;
+  }
+
+  function categoryLabel(rec) {
+    rec = rec || {};
+    var cat = categoryOf(rec);
+    if (cat === CATEGORIES.TRAIN) return '铁路电子客票' + (rec.train ? '/' + rec.train : '');
+    if (cat === CATEGORIES.RIDE) return '打车发票';
+    for (var i = 0; i < CATEGORY_RULES.length; i++) {
+      if (CATEGORY_RULES[i].category === cat) return CATEGORY_RULES[i].label;
+    }
+    return cat === CATEGORIES.OTHER ? '增值税数电票' : cat;
+  }
+
+  function classify(text, seller, buyer) {
+    var subject = String(text || '');
+    if (buyer) subject = subject.split(buyer).join(' ');
+    if (seller) subject = seller + '\n' + subject;
+    for (var i = 0; i < CATEGORY_RULES.length; i++) {
+      if (CATEGORY_RULES[i].re.test(subject)) return CATEGORY_RULES[i].category;
+    }
+    return CATEGORIES.OTHER;
+  }
+
   function first(text, keys) {
     for (var i = 0; i < keys.length; i++) {
       var pats = PATTERNS[keys[i]] || [];
@@ -52,13 +95,14 @@
   /**
    * 从文本解析发票字段。
    * @param {string} text PDF 文本层
-   * @returns {object} {amount,number,code,date,seller,buyer,passenger,train,route,fare,isTrain,isRide}
+   * @returns {object} {amount,number,code,date,seller,buyer,passenger,train,route,fare,isTrain,isRide,category}
    */
   function parseText(text) {
     text = stripCjkSpaces(String(text || ''));
     var out = {
       amount: null, number: null, code: null, date: null, seller: null, buyer: null,
-      isTrain: false, isRide: false, passenger: null, train: null, route: null, fare: null
+      isTrain: false, isRide: false, category: CATEGORIES.OTHER,
+      passenger: null, train: null, route: null, fare: null
     };
     var m;
     if ((m = first(text, ['amount']))) out.amount = num(m[1]);
@@ -86,8 +130,13 @@
       if ((m = first(text, ['seller']))) out.seller = m[1];
       if ((m = first(text, ['buyer']))) out.buyer = m[1];
     }
+    out.category = isTrain ? CATEGORIES.TRAIN :
+      (isRide ? CATEGORIES.RIDE : classify(text, out.seller, out.buyer));
     return out;
   }
 
-  WCF.Extract = { parseText: parseText, PATTERNS: PATTERNS };
+  WCF.Extract = {
+    parseText: parseText, PATTERNS: PATTERNS, CATEGORIES: CATEGORIES,
+    categoryOf: categoryOf, categoryLabel: categoryLabel
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

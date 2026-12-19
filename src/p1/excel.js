@@ -26,16 +26,25 @@
     return '<Worksheet ss:Name="' + esc(name) + '"><Table>' + head + body + '</Table></Worksheet>';
   }
 
+  function categoryOf(r) {
+    return WCF.Extract && WCF.Extract.categoryOf ? WCF.Extract.categoryOf(r) :
+      (r.isTrain ? '交通-铁路' : (r.isRide ? '交通-打车' : '其他'));
+  }
+  function typeOf(r) {
+    return WCF.Extract && WCF.Extract.categoryLabel ? WCF.Extract.categoryLabel(r) :
+      (r.isTrain ? '铁路电子客票' : (r.isRide ? '打车发票' : '增值税数电票'));
+  }
+
   /** 生成三表工作簿 XML 字符串 */
   function buildWorkbook(records, flags) {
     var detail = records.map(function (r, i) {
       return [i + 1, r.date || '', r.number || '', r.seller || '', r.amount == null ? '' : r.amount,
-        r.isTrain ? ('铁路电子客票' + (r.train ? '/' + r.train : '')) : (r.isRide ? '打车发票' : '增值税数电票'),
+        typeOf(r),
         flags && flags[i] && flags[i].duplicate ? '重复' : '正常'];
     });
     var catMap = {}, catCount = {};
     records.forEach(function (r) {
-      var k = r.isTrain ? '交通-铁路' : (r.isRide ? '交通-打车' : '其他');
+      var k = categoryOf(r);
       catMap[k] = (catMap[k] || 0) + (r.amount || 0);
       catCount[k] = (catCount[k] || 0) + 1;
     });

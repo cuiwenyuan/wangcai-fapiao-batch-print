@@ -13,7 +13,7 @@
     var rows = records.map(function (r, i) {
       return [i + 1, r.date || '', r.number || '', r.code || '', r.seller || '', r.buyer || '',
         r.amount == null ? '' : r.amount,
-        r.isTrain ? '铁路电子客票' : (r.isRide ? '打车发票' : '数电发票'),
+        WCF.Extract && WCF.Extract.categoryLabel ? WCF.Extract.categoryLabel(r) : '数电发票',
         r.train || '', r.passenger || ''].map(quote).join(',');
     });
     return '\ufeff' + head.map(quote).join(',') + '\n' + rows.join('\n');

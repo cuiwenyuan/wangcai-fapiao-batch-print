@@ -17,10 +17,19 @@
   function buildRows(records, tplKey) {
     var tpl = TEMPLATES[tplKey] || TEMPLATES.expense;
     var total = records.reduce(function (s, r) { return s + (r.amount || 0); }, 0);
+    function catOf(r) {
+      return WCF.Extract && WCF.Extract.categoryOf ? WCF.Extract.categoryOf(r) :
+        (r.isTrain ? '交通-铁路' : (r.isRide ? '交通-打车' : '其他'));
+    }
+    var traffic = ['交通-铁路', '交通-打车', '交通-加油'];
     var rows = tpl.fields.map(function (f) {
-      var v = /金额合计/.test(f) ? Number(total.toFixed(2)) :
-        (/交通费/.test(f) ? Number(records.filter(function (r) { return r.isTrain || r.isRide; })
-          .reduce(function (s, r) { return s + (r.amount || 0); }, 0).toFixed(2)) : '');
+      var v;
+      if (/金额合计/.test(f)) v = Number(total.toFixed(2));
+      else if (/交通费/.test(f)) v = Number(records.filter(function (r) { return traffic.indexOf(catOf(r)) >= 0; })
+        .reduce(function (s, r) { return s + (r.amount || 0); }, 0).toFixed(2));
+      else if (/住宿费/.test(f)) v = Number(records.filter(function (r) { return catOf(r) === '住宿费'; })
+        .reduce(function (s, r) { return s + (r.amount || 0); }, 0).toFixed(2));
+      else v = '';
       return [f, v];
     });
     return { title: tpl.name, rows: rows, total: Number(total.toFixed(2)) };

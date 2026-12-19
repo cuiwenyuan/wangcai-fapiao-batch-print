@@ -139,6 +139,22 @@ ok('didi is ride', ride.isRide === true, 'isRide=' + ride.isRide);
 ok('didi amount', ride.amount === 20.7, '' + ride.amount);
 ok('car-only train text', WCF.Extract.parseText('车次 G5 北京南 上海虹桥').isTrain === true);
 
+// 费用分类扩展：加油 / 通讯 / 购物 / 住宿 / 餐饮，购买方不得误导分类
+const fuel = WCF.Extract.parseText('增值税电子普通发票 销售方名称：中国石化加油站 价税合计 ¥200.00');
+ok('fuel category', fuel.category === '交通-加油', fuel.category);
+const telecom = WCF.Extract.parseText('销售方名称：中国移动通信集团北京有限公司 *通信服务*话费 ¥100.00');
+ok('telecom category', telecom.category === '通讯费', telecom.category);
+const shopping = WCF.Extract.parseText('购买方名称：中国移动通信集团 销售方名称：北京京东世纪贸易有限公司 办公用品 ¥300.00');
+ok('shopping category', shopping.category === '办公/采购', shopping.category);
+ok('buyer does not drive category', shopping.seller && /京东/.test(shopping.seller), shopping.seller);
+ok('lodging category', WCF.Extract.parseText('销售方名称：北京某某酒店有限公司 住宿费 ¥400.00').category === '住宿费');
+ok('dining category', WCF.Extract.parseText('销售方名称：某某餐饮管理有限公司 餐饮服务 ¥80.00').category === '餐饮费');
+ok('service stays other', WCF.Extract.parseText('销售方名称：某某科技有限公司 技术服务费 ¥500.00').category === '其他');
+ok('ride keeps its category', WCF.Extract.categoryOf({ isRide: true }) === '交通-打车');
+ok('train keeps its category', WCF.Extract.categoryOf({ isTrain: true, train: 'G101' }) === '交通-铁路');
+ok('category label train', WCF.Extract.categoryLabel({ isTrain: true, train: 'G101' }) === '铁路电子客票/G101');
+ok('category label fuel', WCF.Extract.categoryLabel({ category: '交通-加油' }) === '加油发票');
+
 // ---------- Dedup ----------
 const recs = [{ number: 'A1', amount: 10 }, { number: 'A2', amount: 20 }, { number: 'A1', amount: 10 }];
 const fl = WCF.Dedup.markDuplicates(recs);
@@ -162,6 +178,15 @@ ok('excel ride category 交通-打车', /交通-打车/.test(xc), '');
 ok('excel train category 交通-铁路', /交通-铁路/.test(xc), '');
 ok('excel other category 其他', /其他/.test(xc), '');
 ok('excel ride type 打车发票', /打车发票/.test(xc), '');
+const xcat = WCF.Excel.buildWorkbook([
+  { category: '交通-加油', amount: 10 },
+  { category: '通讯费', amount: 20 },
+  { category: '办公/采购', amount: 30 }
+], []);
+ok('excel fuel category', /交通-加油/.test(xcat));
+ok('excel telecom category', /通讯费/.test(xcat));
+ok('excel shopping category', /办公\/采购/.test(xcat));
+ok('excel fuel type', /加油发票/.test(xcat));
 
 // ---------- CSV ----------
 const c = WCF.CSV.build([{ date: '2026-01-01', number: 'N1', amount: 10 }]);
@@ -170,6 +195,14 @@ ok('csv BOM', c.charCodeAt(0) === 0xFEFF);
 const cr = WCF.CSV.build([{ amount: 1, isRide: true }, { amount: 2, isTrain: true }, { amount: 3 }]);
 ok('csv ride category', /打车发票/.test(cr), '');
 ok('csv train category', /铁路电子客票/.test(cr), '');
+const ccat = WCF.CSV.build([
+  { category: '交通-加油', amount: 1 },
+  { category: '通讯费', amount: 2 },
+  { category: '办公/采购', amount: 3 }
+]);
+ok('csv fuel category', /加油发票/.test(ccat));
+ok('csv telecom category', /通讯费发票/.test(ccat));
+ok('csv shopping category', /办公采购发票/.test(ccat));
 
 // ---------- Importer 版本限制（单文件大小 / 单批份数按档注入） ----------
 WCF.LIMITS = { maxFileBytes: 2 * 1024 * 1024, maxFileMB: 2, maxFiles: 20 };
