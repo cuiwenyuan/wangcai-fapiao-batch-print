@@ -49,6 +49,7 @@
       var pills = '';
       if (f.record && f.record.isTrain) pills += '<span class="pill train">火车票</span>';
       else if (f.record && f.record.isRide) pills += '<span class="pill ride">打车</span>';
+      if (f.record && f.record.source === 'ocr') pills += '<span class="pill cat">OCR</span>';
       var cat = WCF.Extract && WCF.Extract.categoryOf ? WCF.Extract.categoryOf(f.record) : null;
       if (cat && cat !== '交通-铁路' && cat !== '交通-打车')
         pills += '<span class="pill cat">' + WCF.escapeHtml(cat) + '</span>';

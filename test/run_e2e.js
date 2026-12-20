@@ -1,10 +1,17 @@
-/* 浏览器端 E2E：用 playwright-core 驱动系统 Edge，打开 file:// 单文件产物
- * 覆盖：页面加载、外发计数=0、导入、拼版预览、隐私面板、三档产物可打开。 */
-const { chromium } = require('playwright-core');
+/* 浏览器端 E2E：用 playwright-core 驱动系统 Edge，打开单文件产物
+ * 覆盖：页面加载、外发计数=0、导入、拼版预览、隐私面板、Ultra 本地 OCR 资源包与图片识别。
+ * 依赖：.build/tools/node_modules 下的 playwright-core（npm install --prefix .build/tools @playwright/cli）。 */
 const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const TOOLS = path.join(ROOT, '.build/tools/node_modules');
+if (fs.existsSync(TOOLS)) {
+  process.env.NODE_PATH = TOOLS + path.delimiter + (process.env.NODE_PATH || '');
+  require('module').Module._initPaths();
+}
+const { chromium } = require('playwright-core');
+
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 let pass = 0, fail = 0;
 function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + (d !== undefined ? ' :: ' + d : '')); } }
@@ -12,11 +19,16 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
 (async () => {
   const browser = await chromium.launch({ executablePath: EDGE, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
   try {
-    for (const ed of ['lite', 'standard', 'pro']) {
+    for (const ed of ['lite', 'standard', 'pro', 'ultra']) {
       const file = path.join(ROOT, `dist/wangcai-fapiao-batch-print-${ed}.html`);
       const page = await browser.newPage();
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
+      page.on('console', m => { if (/error|warn|tesseract|ocr/i.test(m.text())) console.log('PAGE', m.type(), m.text()); });
+      page.on('worker', w => {
+        w.on('console', m => console.log('WORKER', m.type(), m.text()));
+        w.on('close', () => console.log('WORKER CLOSED'));
+      });
       await page.goto('file:///' + file.replace(/\\/g, '/'));
       await page.waitForTimeout(600);
 
@@ -26,26 +38,65 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
       ok(`${ed} outbound=0 on load`, outbound.trim() === '0', outbound);
 
       if (ed === 'lite') {
-        // 导入 4 张测试发票
-        const files = [1,2,3,4].map(i => path.join(ROOT, `test/fixtures/invoice-${i}.pdf`));
+        const files = [1, 2, 3, 4].map(i => path.join(ROOT, `test/fixtures/invoice-${i}.pdf`));
         await page.setInputFiles('#file-input', files);
         await page.waitForTimeout(800);
         const count = await page.locator('#file-count').textContent();
         ok('lite import 4 files', count.trim() === '4', count);
-        // 生成预览（2 合 1 → 4 页应为 2 张）
         await page.click('#btn-preview');
         await page.waitForTimeout(1500);
         const hidden = await page.locator('#preview-box').getAttribute('hidden');
         ok('lite preview generated', hidden === null, 'hidden=' + hidden);
         const status = await page.locator('#status').textContent();
         ok('lite merge status ok', /拼版完成/.test(status), status);
-        // 隐私自检
         await page.click('#btn-selfcheck');
         await page.waitForTimeout(200);
         const selfcheckHidden = await page.locator('#panel-selfcheck').getAttribute('hidden');
         ok('lite selfcheck panel opens', selfcheckHidden === null);
         const outbound2 = await page.locator('#wcf-outbound-count').textContent();
         ok('lite outbound still 0 after merge', outbound2.trim() === '0', outbound2);
+      }
+
+      if (ed === 'ultra') {
+        ok('ultra finance panel present',
+          (await page.locator('#btn-csv').count()) === 1 && (await page.locator('#btn-excel').count()) === 1);
+
+        const pack = path.join(ROOT, 'dist/wcf-ocr-pack.wcfpack');
+        await page.setInputFiles('#ocr-pack-input', pack);
+        await page.waitForFunction(() => /已加载/.test(document.getElementById('ocr-pack-status').textContent), null, { timeout: 30000 });
+        ok('ultra ocr pack loaded', true);
+        const outboundAfterPack = await page.locator('#wcf-outbound-count').textContent();
+        ok('ultra outbound=0 after pack', outboundAfterPack.trim() === '0', outboundAfterPack);
+
+        const pngBase64 = await page.evaluate(() => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 900; canvas.height = 220;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#000000'; ctx.font = 'bold 56px sans-serif';
+          ctx.fillText('INVOICE 123.45', 40, 130);
+          return canvas.toDataURL('image/png').split(',')[1];
+        });
+        const img = path.join(ROOT, '.build/ocr-e2e.png');
+        fs.writeFileSync(img, Buffer.from(pngBase64, 'base64'));
+        const directText = await page.evaluate(async (b64) => {
+          const bin = atob(b64);
+          const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          return await Promise.race([
+            WCF.OCR.recognizeImageBytes(arr, 'image/png'),
+            new Promise(resolve => setTimeout(() => resolve('__TIMEOUT__'), 45000))
+          ]);
+        }, pngBase64);
+        console.log('DIRECT OCR TEXT:', JSON.stringify(directText));
+        await page.setInputFiles('#file-input', img);
+        await page.waitForTimeout(15000);
+        const errText = await page.locator('#error-list').textContent();
+        ok('ultra image OCR no error', !/OCR/.test(errText), errText);
+        const listText = await page.locator('#file-list').textContent();
+        ok('ultra image OCR record tagged', /OCR/.test(listText), listText);
+        const outboundAfterOcr = await page.locator('#wcf-outbound-count').textContent();
+        ok('ultra outbound=0 after OCR', outboundAfterOcr.trim() === '0', outboundAfterOcr);
       }
       await page.close();
     }

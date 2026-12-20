@@ -214,21 +214,37 @@
       var eng = mapGet(packMap, 'eng.traineddata.gz');
       if (!chi || !eng) throw new Error('OCR: 资源包缺少中英语言数据');
 
-      var workerPath = makeBlobUrl(workerSrc, 'application/javascript');
-      var corePath = makeBlobUrl(bytesToText(coreSrc), 'application/javascript') + '#core.js';
+      /* 把 core wrapper 直接拼在 worker 前面：Tesseract worker 见到全局 TesseractCore
+         就跳过 importScripts(corePath)。这样 file:// 的 opaque origin 下也没有
+         blob:null 二次加载，且不需要 corePath / 额外网络或文件请求。
+         另外 tesseract.js 5.1.1 的 initialize() 用对象语言项的 data 拼接语言名，
+         但本地包里 data 是 traineddata 字节；这里改为用 code，避免把字节数组
+         当成语言文件名导致初始化失败。 */
+      var workerText = bytesToText(coreSrc) +
+        '\n;self.TesseractCore=TesseractCore;globalThis.TesseractCore=TesseractCore;\n' +
+        bytesToText(workerSrc)
+          .replace(/r\.g\.TesseractCore(?!WASM)/g, 'TesseractCore')
+          .replace('a.map((function(t){return"string"==typeof t?t:t.data})).join("+")',
+            'a.map((function(t){return"string"==typeof t?t:t.code})).join("+")');
+      var workerPath = makeBlobUrl(workerText, 'application/javascript');
       var languages = [
         { code: 'chi_sim', data: chi },
         { code: 'eng', data: eng }
       ];
       var options = {
         workerPath: workerPath,
-        corePath: corePath,
+        workerBlobURL: false,
         cacheMethod: 'none',
         gzip: true,
         logger: function () {}
       };
 
       var created = await T.createWorker(languages, 1, options);
+      try {
+        if (created && typeof created.setParameters === 'function') {
+          await created.setParameters({ tessedit_pageseg_mode: 6, preserve_interword_spaces: '1' });
+        }
+      } catch (e) { /* 老版本 core 不支持时保持默认参数 */ }
       if (gen !== generation) {
         try { if (created && typeof created.terminate === 'function') await created.terminate(); } catch (e) {}
         throw new Error('OCR: 资源包已释放');

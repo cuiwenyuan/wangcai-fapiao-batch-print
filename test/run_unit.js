@@ -29,10 +29,17 @@ class FakeDOMParser {
   }
 }
 
+const ocrCalls = [];
 const sandbox = {
   console, TextDecoder, TextEncoder, DOMParser: FakeDOMParser, WebAssembly,
   URL: { createObjectURL: () => 'blob:wcf-test', revokeObjectURL: () => {} },
-  Tesseract: { createWorker: async () => ({ recognize: async () => ({ data: { text: '' } }), terminate: async () => {} }) }
+  Blob: class { constructor(parts, opts) { this.parts = parts; this.type = opts && opts.type; } },
+  Tesseract: {
+    createWorker: async (langs, oem, opts) => {
+      ocrCalls.push({ langs, oem, opts });
+      return { recognize: async () => ({ data: { text: '' } }), terminate: async () => {} };
+    }
+  }
 };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
@@ -371,6 +378,9 @@ function makePack(entries) {
   const loaded = await WCF.OCR.loadPack(pack.buffer);
   ok('ocr pack version', loaded.version === '1', loaded.version);
   ok('ocr pack ready', WCF.OCR.isReady() === true);
+  await WCF.OCR.recognizeImageBytes(new Uint8Array([1]), 'image/png');
+  ok('ocr worker embeds core', ocrCalls.length === 1 && /^blob:/.test(ocrCalls[0].opts.workerPath) && !ocrCalls[0].opts.corePath, ocrCalls[0] && JSON.stringify(ocrCalls[0].opts));
+  ok('ocr worker no cache', !!ocrCalls[0] && ocrCalls[0].opts.cacheMethod === 'none');
   let badRejected = false;
   try { await WCF.OCR.loadPack(new Uint8Array([1, 2, 3, 4]).buffer); }
   catch (e) { badRejected = true; }

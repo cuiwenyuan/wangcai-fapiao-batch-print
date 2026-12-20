@@ -104,6 +104,19 @@ HTML
         limits => { mb => 50, files => 500 },
         extra_html => <<'HTML',
 <div class="xpanel">
+  <h4>财务交付（Ultra）</h4>
+  <div class="actions">
+    <button type="button" id="btn-csv" class="btn">导出 CSV</button>
+    <button type="button" id="btn-excel" class="btn">财务三表 Excel</button>
+    <span class="sel-label">排序</span>
+    <select id="sort-key"><option value="date">按日期</option><option value="amount">按金额</option><option value="name">按文件名</option></select>
+    <span class="sel-label">报销单模板</span>
+    <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
+    <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
+  </div>
+  <p class="hint">Ultra 包含 Pro 全部财务能力：CSV、Excel 三表、排序、报销单与发票合并打印。</p>
+</div>
+<div class="xpanel">
   <h4>OFD / 扫描票 OCR（Ultra）</h4>
   <div class="actions">
     <button type="button" id="btn-load-ocr-pack" class="btn">加载本地 OCR 资源包</button>
