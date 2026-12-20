@@ -9,22 +9,49 @@
     if (doc.getElementsByTagName('parsererror').length) {
       throw new Error('XML 格式错误');
     }
+    /* 数电票 XML 常带命名空间前缀（如 <d:发票号码>），按 localName 匹配更稳 */
+    var nodes = [];
+    try { nodes = Array.prototype.slice.call(doc.getElementsByTagName('*')); } catch (e) { nodes = []; }
+    function local(n) { return String(n.localName || n.nodeName || '').replace(/^.*:/, ''); }
     function pick(tags) {
       for (var i = 0; i < tags.length; i++) {
-        var nodes = doc.getElementsByTagName(tags[i]);
-        if (nodes.length && nodes[0].textContent) return nodes[0].textContent.trim();
+        for (var j = 0; j < nodes.length; j++) {
+          if (local(nodes[j]) !== tags[i] && String(nodes[j].nodeName || '') !== tags[i]) continue;
+          var v = String(nodes[j].textContent || nodes[j].nodeValue || '').trim();
+          if (v) return v;
+        }
       }
       return null;
     }
-    var amount = pick(['金额合计', '价税合计', 'Amount', 'amount']);
+    function asAmount(v) {
+      return v ? parseFloat(String(v).replace(/[,¥￥\s]/g, '')) : null;
+    }
+    var raw = String(xml || '');
+    var number = pick(['发票号码', 'InvoiceNumber', 'InvoiceNo', 'invoiceNo']);
+    var category = WCF.Extract && WCF.Extract.categoryFromText ?
+      WCF.Extract.categoryFromText(raw + ' ' + (number || '')) : null;
     return {
-      number: pick(['发票号码', 'InvoiceNumber', 'invoiceNo']),
-      code: pick(['发票代码']),
-      date: pick(['开票日期', 'IssueDate', 'issueDate']),
-      seller: pick(['销方名称', '销售方名称', 'SellerName']),
-      buyer: pick(['购方名称', '购买方名称', 'BuyerName']),
-      amount: amount ? parseFloat(String(amount).replace(/[,¥￥]/g, '')) : null,
-      isTrain: /铁路|客票/.test(xml),
+      number: number,
+      code: pick(['发票代码', 'InvoiceCode', 'invoiceCode']),
+      date: pick(['开票日期', 'IssueDate', 'issueDate', 'kprq']),
+      seller: pick(['销售方名称', '销方名称', 'SellerName', 'sellerName', 'xfmc']),
+      buyer: pick(['购买方名称', '购方名称', 'BuyerName', 'buyerName', 'gfmc']),
+      amount: asAmount(pick(['价税合计', '合计金额', '金额合计', 'TotalAmount', 'Amount', 'amount', '合计'])),
+      tax: asAmount(pick(['税额', '增值税税额', 'TaxAmount', 'tax'])),
+      item: pick(['项目名称', '货物或应税劳务、服务名称', 'ItemName']),
+      remark: pick(['备注', 'Remark']),
+      drawer: pick(['开票人', 'Drawer']),
+      passenger: pick(['旅客姓名', '乘车人', '旅客', 'Passenger']),
+      flight: pick(['航班号', '航班', 'FlightNo']),
+      route: pick(['行程', '航线', 'Route']),
+      fare: asAmount(pick(['票价', 'Fare'])),
+      fuelFee: asAmount(pick(['燃油附加费', 'FuelSurcharge'])),
+      civilFund: asAmount(pick(['民航发展基金', 'CivilAviationFund'])),
+      vin: pick(['车辆识别代号', '车架号码', 'VIN']),
+      isTrain: /铁路电子客票|中国铁路|铁路旅客|火车票|车次/.test(raw),
+      isRide: /滴滴|出租车|网约车|旅客运输服务|出行人/.test(raw),
+      isFlight: /航空运输电子客票行程单|电子行程单|航班|民航/.test(raw),
+      category: category,
       source: 'xml'
     };
   }

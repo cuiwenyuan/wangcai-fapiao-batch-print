@@ -8,10 +8,27 @@ const MODULES = [
   'src/core/util.js', 'src/core/layout.js', 'src/core/crop.js', 'src/core/pdfbox.js',
   'src/core/importer.js',
   'src/p1/extract.js', 'src/p1/dedup.js', 'src/p1/sortrename.js',
-  'src/p1/csv.js', 'src/p1/excel.js'
+  'src/p1/formats.js', 'src/p1/csv.js', 'src/p1/excel.js'
 ];
 
-const sandbox = { console, TextDecoder, TextEncoder };
+/* Node 无 DOMParser：用最小实现覆盖 xmlToRecord 的标签名/textContent 读取 */
+class FakeDOMParser {
+  parseFromString(xml) {
+    const nodes = [];
+    const re = /<([^\s/>]+)[^>]*>([^<]*)<\/\1>/g;
+    let m;
+    while ((m = re.exec(xml))) {
+      nodes.push({ nodeName: m[1], localName: m[1].split(':').pop(), textContent: m[2].trim() });
+    }
+    return {
+      getElementsByTagName(name) {
+        return name === '*' ? nodes : nodes.filter(n => n.nodeName === name || n.localName === name);
+      }
+    };
+  }
+}
+
+const sandbox = { console, TextDecoder, TextEncoder, DOMParser: FakeDOMParser };
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
@@ -181,6 +198,48 @@ ok('grouped buyer', /上海华程西南国际旅行社有限公司/.test(grouped
 ok('grouped amount', grouped.amount === 1217, '' + grouped.amount);
 const flightHint = WCF.Extract.applyFilenameHints(Object.assign({}, grouped), '机票-电子普通发票.pdf');
 ok('flight category from filename', flightHint.category === '交通-飞机', flightHint.category);
+
+// 数电票常见特定业务分类（官方 19 类标签中的高频项）
+ok('toll category', WCF.Extract.parseText('销售方名称：某某高速有限公司 通行费 ¥30.00').category === '交通-通行费');
+ok('freight category', WCF.Extract.parseText('销售方名称：某某物流有限公司 货物运输服务 ¥300.00').category === '交通-货运');
+ok('medical category', WCF.Extract.parseText('销售方名称：某某医院 门诊诊疗费 ¥100.00').category === '医疗');
+ok('motor category', WCF.Extract.parseText('销售方名称：某某汽车销售有限公司 机动车 ¥100000.00').category === '车辆-机动车');
+ok('used car category', WCF.Extract.parseText('销售方名称：某某二手车经销有限公司 二手车 ¥50000.00').category === '车辆-二手车');
+ok('construction category', WCF.Extract.parseText('销售方名称：某某建筑有限公司 建筑服务 ¥1000.00').category === '建筑服务');
+ok('property category', WCF.Extract.parseText('销售方名称：某某物业有限公司 不动产经营租赁 ¥2000.00').category === '不动产');
+ok('agri category', WCF.Extract.parseText('销售方名称：某某农业合作社 自产农产品 ¥500.00').category === '农产品');
+
+// 航空运输电子客票行程单专属字段
+const flightRec = WCF.Extract.parseText('电子发票（航空运输电子客票行程单） 旅客 张三 航班 9C8929 ' +
+  '行程 上海虹桥-北京大兴 票价 ¥1000.00 燃油附加费 ¥60.00 民航发展基金 ¥50.00 ' +
+  '增值税税额 ¥60.00 价税合计 ¥1170.00');
+ok('flight detected', flightRec.isFlight === true);
+ok('flight passenger', flightRec.passenger === '张三', flightRec.passenger);
+ok('flight number', flightRec.flight === '9C8929', flightRec.flight);
+ok('flight route', /上海虹桥-北京大兴/.test(flightRec.route || ''), flightRec.route);
+ok('flight fuel fee', flightRec.fuelFee === 60, '' + flightRec.fuelFee);
+ok('flight civil fund', flightRec.civilFund === 50, '' + flightRec.civilFund);
+ok('flight tax', flightRec.tax === 60, '' + flightRec.tax);
+ok('flight amount total', flightRec.amount === 1170, '' + flightRec.amount);
+
+// 数电票 XML：命名空间前缀 + 中文标签 + 航空专属字段
+const xmlSample = '<Invoice xmlns:d="urn:test">' +
+  '<d:发票号码>26317000004296501437</d:发票号码>' +
+  '<开票日期>2026-11-27</开票日期>' +
+  '<销售方名称>畅博电子（上海）有限公司</销售方名称>' +
+  '<购买方名称>上海华程西南国际旅行社有限公司</购买方名称>' +
+  '<价税合计>¥1217.00</价税合计>' +
+  '<税额>¥68.89</税额>' +
+  '<航班号>9C8929</航班号>' +
+  '<航空运输电子客票行程单/>' +
+  '</Invoice>';
+const xr = WCF.Formats.xmlToRecord(xmlSample);
+ok('xml namespaced number', xr.number === '26317000004296501437', xr.number);
+ok('xml seller', /畅博电子/.test(xr.seller || ''), xr.seller);
+ok('xml amount', xr.amount === 1217, '' + xr.amount);
+ok('xml tax', xr.tax === 68.89, '' + xr.tax);
+ok('xml flight number', xr.flight === '9C8929', xr.flight);
+ok('xml category flight', xr.category === '交通-飞机', xr.category);
 
 // ---------- Dedup ----------
 const recs = [{ number: 'A1', amount: 10 }, { number: 'A2', amount: 20 }, { number: 'A1', amount: 10 }];

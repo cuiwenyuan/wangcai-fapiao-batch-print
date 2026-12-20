@@ -26,24 +26,41 @@
       /购方[：:]\s*([^\s\n]{2,40}?)(?=统一社会信用代码|纳税人识别号|名称[：:]|地址|电话|开户行|\s|$)/
     ],
     /* 懒惰截取 + 关键词前瞻：CJK 压缩后「乘车人张三车次」连写，防止人名多吃「车次」 */
-    passenger: [/(?:乘车人|旅客姓名|出行人)[：:\s]*([^\s\n]{2,20}?)(?=$|[\s\n]|车次|车次号|行程|区间|票价|座位|身份证|日期)/],
+    passenger: [/(?:乘车人|旅客姓名|旅客|出行人)[：:\s]*([^\s\n]{2,20}?)(?=$|[\s\n]|车次|航班|行程|区间|票价|座位|身份证|日期)/],
     train: [/(?:车次|车次号)[：:\s]*([A-Za-z0-9]{2,6})/, /\b([GDCZTK]\d{1,4})\b/],
-    route: [/(?:行程|区间)[：:\s]*([^\s\n]{2,40}?[-—→至][^\s\n]{2,40})/],
-    fare: [/(?:票价|金额)[：:¥￥\s]*([\d,]+\.\d{2})/]
+    flight: [/(?:航班号|航班)[：:\s]*([A-Z0-9]{2,6})/, /\b(?:[A-Z]{2}\d{2,4}|\d[A-Z]\d{3,4})\b/],
+    route: [/(?:行程|区间|航线)[：:\s]*([^\s\n]{2,40}?[-—→至][^\s\n]{2,40})/],
+    fare: [/(?:票价|金额)[：:¥￥\s]*([\d,]+\.\d{2})/],
+    fuelFee: [/(?:燃油附加费|燃油费)[：:¥￥\s]*([\d,]+\.\d{2})/],
+    civilFund: [/(?:民航发展基金)[：:¥￥\s]*([\d,]+\.\d{2})/],
+    tax: [/(?:增值税税额|税额)[：:¥￥\s]*([\d,]+\.\d{2})/],
+    vin: [/(?:车辆识别代号|车架号码)[：:\s]*([A-Z0-9]{17})/]
   };
 
   /* 费用分类：先判火车票/打车（强特征），再按销方与货物服务名称关键词归类；
      购买方名称不参与分类，避免「购方中国移动」把办公采购票误判成通讯费。 */
   var CATEGORIES = {
     TRAIN: '交通-铁路', RIDE: '交通-打车', FLIGHT: '交通-飞机', FUEL: '交通-加油',
+    TOLL: '交通-通行费', FREIGHT: '交通-货运',
     TELECOM: '通讯费', SHOPPING: '办公/采购', LODGING: '住宿费',
-    DINING: '餐饮费', OTHER: '其他'
+    DINING: '餐饮费', MEDICAL: '医疗',
+    MOTOR: '车辆-机动车', USEDCAR: '车辆-二手车',
+    CONSTRUCTION: '建筑服务', PROPERTY: '不动产', AGRICULTURE: '农产品',
+    OTHER: '其他'
   };
   var CATEGORY_RULES = [
     { category: CATEGORIES.FLIGHT, label: '航空运输发票', re: /机票|航空|民航|航班|飞机|客票行程单|电子客票行程单/ },
     { category: CATEGORIES.FUEL, label: '加油发票', re: /加油|汽油|柴油|成品油|中国石化|中石化|中国石油|中石油|壳牌|shell|\bbp\b|加油站/i },
+    { category: CATEGORIES.TOLL, label: '通行费发票', re: /通行费|过路费|过桥费|高速公路|ETC|收费站/ },
+    { category: CATEGORIES.FREIGHT, label: '货物运输发票', re: /货物运输|货运|物流服务|运输服务/ },
     { category: CATEGORIES.TELECOM, label: '通讯费发票', re: /中国移动|中国联通|中国电信|中国广电|通信服务|话费|宽带|手机费|流量费|蜂窝移动/ },
     { category: CATEGORIES.LODGING, label: '住宿费发票', re: /酒店|宾馆|旅馆|住宿|民宿|客房/ },
+    { category: CATEGORIES.MEDICAL, label: '医疗发票', re: /医疗|医院|门诊|挂号|药品|药店|诊疗/ },
+    { category: CATEGORIES.USEDCAR, label: '二手车发票', re: /二手车|旧机动车/ },
+    { category: CATEGORIES.MOTOR, label: '机动车发票', re: /机动车|车辆识别代号|车架号码|汽车销售/ },
+    { category: CATEGORIES.CONSTRUCTION, label: '建筑服务发票', re: /建筑服务|工程施工|建筑装饰|工程款/ },
+    { category: CATEGORIES.PROPERTY, label: '不动产发票', re: /不动产|房屋租赁|物业费|房租/ },
+    { category: CATEGORIES.AGRICULTURE, label: '农产品发票', re: /农产品|粮食|蔬菜|水果|畜禽|自产农产品/ },
     { category: CATEGORIES.SHOPPING, label: '办公采购发票', re: /京东|淘宝|天猫|苏宁|沃尔玛|永辉|大润发|拼多多|阿里巴巴|超市|百货|办公用品|文具|电子商务|网络购物|购物/ },
     { category: CATEGORIES.DINING, label: '餐饮费发票', re: /餐饮|餐厅|饭店|酒楼|美食|食品/ }
   ];
@@ -52,6 +69,7 @@
     rec = rec || {};
     if (rec.isTrain) return CATEGORIES.TRAIN;
     if (rec.isRide) return CATEGORIES.RIDE;
+    if (rec.isFlight) return CATEGORIES.FLIGHT;
     return rec.category || CATEGORIES.OTHER;
   }
 
@@ -169,14 +187,15 @@
   /**
    * 从文本解析发票字段。
    * @param {string} text PDF 文本层
-   * @returns {object} {amount,number,code,date,seller,buyer,passenger,train,route,fare,isTrain,isRide,category}
+   * @returns {object} {...,isTrain,isRide,isFlight,flight,fuelFee,civilFund,tax,vin,category}
    */
   function parseText(text) {
     text = stripCjkSpaces(String(text || ''));
     var out = {
       amount: null, number: null, code: null, date: null, seller: null, buyer: null,
-      isTrain: false, isRide: false, category: CATEGORIES.OTHER,
-      passenger: null, train: null, route: null, fare: null
+      isTrain: false, isRide: false, isFlight: false, category: CATEGORIES.OTHER,
+      passenger: null, train: null, route: null, fare: null,
+      flight: null, fuelFee: null, civilFund: null, tax: null, vin: null
     };
     var m;
     out.amount = parseAmount(text);
@@ -200,13 +219,31 @@
       if (out.amount == null) out.amount = out.fare;
     }
     if (isRide) out.isRide = true;
+    /* 航空运输电子客票行程单：票据强特征 + 航班号，专属字段单独抽取 */
+    var isFlight = !isTrain && !isRide &&
+      (/航空运输电子客票行程单|电子行程单|航班|民航|机票|机场/.test(text) || !!first(text, ['flight']));
+    if (isFlight) {
+      out.isFlight = true;
+      if ((m = first(text, ['passenger']))) out.passenger = m[1];
+      if ((m = first(text, ['flight']))) out.flight = m[1];
+      if ((m = first(text, ['route']))) out.route = m[1];
+      if ((m = first(text, ['fare']))) out.fare = num(m[1]);
+      if ((m = first(text, ['fuelFee']))) out.fuelFee = num(m[1]);
+      if ((m = first(text, ['civilFund']))) out.civilFund = num(m[1]);
+      if ((m = first(text, ['tax']))) out.tax = num(m[1]);
+      if (out.amount == null) {
+        var parts = [out.fare, out.fuelFee, out.civilFund, out.tax].filter(function (v) { return v != null; });
+        if (parts.length) out.amount = Number(parts.reduce(function (a, b) { return a + b; }, 0).toFixed(2));
+      }
+    }
     if (!isTrain) {
       if ((m = first(text, ['seller']))) out.seller = m[1];
       if ((m = first(text, ['buyer']))) out.buyer = m[1];
       fallbackRoles(out, text);
+      if ((m = first(text, ['vin']))) out.vin = m[1];
     }
     out.category = isTrain ? CATEGORIES.TRAIN :
-      (isRide ? CATEGORIES.RIDE : classify(text, out.seller, out.buyer));
+      (isRide ? CATEGORIES.RIDE : (isFlight ? CATEGORIES.FLIGHT : classify(text, out.seller, out.buyer)));
     return out;
   }
 
