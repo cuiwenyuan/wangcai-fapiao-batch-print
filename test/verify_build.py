@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """构建产物门禁校验：对应 PRD §7.3 构建校验 + DEV_PLAN S4/S7 门禁。"""
-import os, re, sys, hashlib
+import os, re, sys, hashlib, struct
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EDITS = ['lite', 'standard', 'pro']
-LIMITS = {'lite': 2*1024*1024, 'standard': 5*1024*1024, 'pro': 10*1024*1024}
+EDITS = ['lite', 'standard', 'pro', 'ultra']
+LIMITS = {'lite': 2*1024*1024, 'standard': 5*1024*1024, 'pro': 10*1024*1024, 'ultra': 2*1024*1024}
 # 版本限制（单文件 MB / 单批份数）：与 build.pl %EDITIONS 的 limits 保持一致
-EDITION_LIMITS = {'lite': (2, 20), 'standard': (10, 100), 'pro': (25, 300)}
+EDITION_LIMITS = {'lite': (2, 20), 'standard': (10, 100), 'pro': (25, 300), 'ultra': (50, 500)}
 
 def read(p):
     with open(os.path.join(ROOT, p), 'r', encoding='utf-8', errors='replace') as f:
@@ -81,6 +81,30 @@ for ed in EDITS:
        'expected %dMB/%d files' % (mb, files))
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
+
+# 10. Ultra 本地 OCR 资源包（不走 fetch/XHR，入口为本地文件读入）
+pack_path = os.path.join(ROOT, 'dist/wcf-ocr-pack.wcfpack')
+if os.path.exists(pack_path):
+    pb = open(pack_path, 'rb').read()
+    ok('ocr pack magic', pb[:4] == b'WCFO', repr(pb[:4]))
+    ver, count = struct.unpack('<II', pb[4:12])
+    ok('ocr pack version', ver == 1, str(ver))
+    pos, names = 12, []
+    for _ in range(count):
+        (nl,) = struct.unpack('<H', pb[pos:pos+2]); pos += 2
+        name = pb[pos:pos+nl].decode('utf-8', 'replace'); pos += nl
+        (dl,) = struct.unpack('<I', pb[pos:pos+4]); pos += 4
+        pos += dl
+        names.append(name)
+    required = {
+        'worker.min.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js',
+        'chi_sim.traineddata.gz', 'eng.traineddata.gz', 'pdf.worker.min.js'
+    }
+    ok('ocr pack required entries', required.issubset(set(names)), str(sorted(required - set(names))))
+    ok('ocr pack exact length', pos == len(pb), '%d != %d' % (pos, len(pb)))
+    ok('ocr pack size gate', len(pb) <= 50*1024*1024, '%d > %d' % (len(pb), 50*1024*1024))
+else:
+    ok('ocr pack exists', False, 'missing dist/wcf-ocr-pack.wcfpack')
 
 print('\n=== 校验明细 ===')
 for name, passed, detail in checks:

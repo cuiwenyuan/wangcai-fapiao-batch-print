@@ -112,14 +112,67 @@
     setStatus(files.length + ' 个文件已就绪');
   }
 
+  /* Ultra：把 OCR/OFD 文本复用现有字段解析与分类逻辑 */
+  async function recordFromOcrText(text, f, pageCount) {
+    var rec = WCF.Extract && WCF.Extract.parseText ? WCF.Extract.parseText(text) : { amount: null, number: null, date: null };
+    if (WCF.Extract && WCF.Extract.applyFilenameHints) WCF.Extract.applyFilenameHints(rec, f.name);
+    rec.name = f.name;
+    rec.size = f.size;
+    rec.pageCount = pageCount || 1;
+    rec.source = 'ocr';
+    return rec;
+  }
+
+  /* Ultra：无文本层 PDF 用本地 pdf.js 渲染前两页，再交给本地 OCR */
+  async function ocrPdf(bytes) {
+    var lib = global.pdfjsLib;
+    if (!lib || !lib.GlobalWorkerOptions || !lib.GlobalWorkerOptions.workerSrc) return '';
+    var task = await lib.getDocument({ data: bytes });
+    var texts = [];
+    var total = Math.min(task.numPages || 1, 2);
+    for (var p = 1; p <= total; p++) {
+      var page = await task.getPage(p);
+      var viewport = page.getViewport({ scale: 2 });
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      var ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+      if (blob) texts.push(await WCF.OCR.recognizeImageBytes(new Uint8Array(await blob.arrayBuffer()), 'image/png'));
+    }
+    if (task.destroy) task.destroy();
+    return texts.join('\n');
+  }
+
   /* 仅处理本批新增文件，避免每次导入都全量重跑识别/重复报错 */
   async function extractFiles(list) {
     for (var i = 0; i < list.length; i++) {
       var f = list[i];
       var lower = (f.name || '').toLowerCase();
       if (/\.ofd$/.test(lower)) {
-        addError(f.name + '：OFD 为版式文件，暂仅支持识别入账；请从税务系统另存为 PDF 打印件后再拼版。');
-        f.record.ofdOnly = true;
+        if (WCF.FEATURES.ofd && WCF.OFD) {
+          try {
+            var ofd = await WCF.OFD.inspect(f.bytes, f.name);
+            f.record.pageCount = ofd.pageCount || 1;
+            var ofdText = ofd.text || '';
+            if (!ofdText && ofd.imageBytes && ofd.imageBytes.length) {
+              if (!WCF.OCR || !WCF.OCR.isReady()) throw new Error('图片型 OFD 需要先加载本地 OCR 资源包');
+              ofdText = await WCF.OCR.recognizeImages(ofd.imageBytes);
+            }
+            if (ofdText) f.record = await recordFromOcrText(ofdText, f, ofd.pageCount);
+            else {
+              f.record.ofdOnly = true;
+              addError(f.name + '：OFD 无可识别文字层与内嵌图片；请从税务系统另存 PDF 打印件。');
+            }
+          } catch (e) {
+            f.record.ofdOnly = true;
+            addError(f.name + '：OFD 识别失败 ' + ((e && e.message) || e));
+          }
+        } else {
+          addError(f.name + '：OFD 为版式文件，暂仅支持识别入账；请从税务系统另存为 PDF 打印件后再拼版。');
+          f.record.ofdOnly = true;
+        }
       } else if (/\.xml$/.test(lower) && WCF.Formats) {
         try {
           var text = new TextDecoder().decode(f.bytes);
@@ -129,14 +182,34 @@
         } catch (e) {
           addError(f.name + '：XML 解析失败 ' + ((e && e.message) || e));
         }
+      } else if (/\.(png|jpe?g|webp|heic)$/.test(lower) && WCF.FEATURES.ocr && WCF.OCR) {
+        if (!WCF.OCR.isReady()) addError(f.name + '：图片 OCR 需要先加载本地 OCR 资源包');
+        else {
+          try {
+            var mime = /\.png$/.test(lower) ? 'image/png' : /\.jpe?g$/.test(lower) ? 'image/jpeg' : /\.webp$/.test(lower) ? 'image/webp' : 'image/heic';
+            var imgText = await WCF.OCR.recognizeImageBytes(f.bytes, mime);
+            f.record = await recordFromOcrText(imgText, f, 1);
+          } catch (e) { addError(f.name + '：图片 OCR 失败 ' + ((e && e.message) || e)); }
+        }
       } else if (/\.pdf$/.test(lower) && WCF.PdfText) {
         if (WCF.FEATURES.extract && WCF.Extract) {
           try {
             var info = await WCF.PdfText.inspect(f.bytes);
-            var rec2 = WCF.Extract.parseText(info.text);
-            if (WCF.Extract.applyFilenameHints) WCF.Extract.applyFilenameHints(rec2, f.name);
-            rec2.name = f.name; rec2.size = f.size; rec2.pageCount = info.pageCount || 1;
-            f.record = rec2;
+            var pdfText = info.text;
+            if (!pdfText && WCF.FEATURES.ocr && WCF.OCR && WCF.OCR.isReady()) {
+              try { pdfText = await ocrPdf(f.bytes); }
+              catch (e) { addError(f.name + '：扫描 PDF OCR 失败 ' + ((e && e.message) || e)); }
+            }
+            if (pdfText) {
+              var rec2 = WCF.Extract.parseText(pdfText);
+              if (WCF.Extract.applyFilenameHints) WCF.Extract.applyFilenameHints(rec2, f.name);
+              rec2.name = f.name; rec2.size = f.size; rec2.pageCount = info.pageCount || 1;
+              if (!info.text) rec2.source = 'ocr';
+              f.record = rec2;
+            } else {
+              /* 无文本层 / 加密 / 损坏：保留基础信息，清单不阻断拼版 */
+              f.record.noText = true;
+            }
           } catch (e) {
             /* 无文本层 / 加密 / 损坏：保留基础信息，清单不阻断拼版 */
             f.record.noText = true;
@@ -338,6 +411,26 @@
     });
   }
 
+  function bindOcr() {
+    if (!WCF.FEATURES.ocr || !WCF.OCR) return;
+    var btn = $('btn-load-ocr-pack'), input = $('ocr-pack-input'), status = $('ocr-pack-status');
+    if (!btn || !input) return;
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', async function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      try {
+        setStatus('正在加载本地 OCR 资源包…');
+        await WCF.OCR.loadPack(await f.arrayBuffer());
+        if (status) status.textContent = '已加载：' + f.name;
+        setStatus('OCR 资源包已加载（零外发）');
+      } catch (e) {
+        if (status) status.textContent = '加载失败';
+        setStatus('OCR 资源包加载失败：' + ((e && e.message) || e), true);
+      }
+    });
+  }
+
   function init() {
     WCF.Privacy.install();
     /* 自动裁边三版均可用（纯 pdf-lib 检测），不再隐藏开关 */
@@ -386,6 +479,7 @@
     });
     bindPreset();
     bindFinancial();
+    bindOcr();
     renderList();
   }
 

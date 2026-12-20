@@ -8,7 +8,8 @@ const MODULES = [
   'src/core/util.js', 'src/core/layout.js', 'src/core/crop.js', 'src/core/pdfbox.js',
   'src/core/importer.js',
   'src/p1/extract.js', 'src/p1/dedup.js', 'src/p1/sortrename.js',
-  'src/p1/formats.js', 'src/p1/csv.js', 'src/p1/excel.js'
+  'src/p1/formats.js', 'src/p1/csv.js', 'src/p1/excel.js',
+  'src/p1/ofd.js', 'src/p1/ocr.js'
 ];
 
 /* Node 无 DOMParser：用最小实现覆盖 xmlToRecord 的标签名/textContent 读取 */
@@ -28,7 +29,11 @@ class FakeDOMParser {
   }
 }
 
-const sandbox = { console, TextDecoder, TextEncoder, DOMParser: FakeDOMParser };
+const sandbox = {
+  console, TextDecoder, TextEncoder, DOMParser: FakeDOMParser, WebAssembly,
+  URL: { createObjectURL: () => 'blob:wcf-test', revokeObjectURL: () => {} },
+  Tesseract: { createWorker: async () => ({ recognize: async () => ({ data: { text: '' } }), terminate: async () => {} }) }
+};
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
@@ -313,6 +318,65 @@ handlers['change'].call({ files: [{ name: 'a.pdf', size: 10 }, { name: 'b.pdf', 
 ok('importer batch trimmed to cap', !!acceptedBatch && acceptedBatch.length === 1, acceptedBatch ? String(acceptedBatch.length) : 'null');
 ok('importer batch message', /单批 2 个上限/.test(errList.join('\n')), errList.join('|'));
 
-console.log(out.join('\n'));
-console.log(`\nTOTAL pass=${pass} fail=${fail}`);
-process.exit(fail ? 1 : 0);
+// ---------- Ultra：OFD 字段识别与本地 OCR 资源包 ----------
+function makeStoredZip(entries) {
+  const chunks = [];
+  for (const [name, content] of entries) {
+    const nb = Buffer.from(name, 'utf8');
+    const db = Buffer.from(content, 'utf8');
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0);
+    h.writeUInt16LE(20, 4);
+    h.writeUInt32LE(db.length, 18);
+    h.writeUInt32LE(db.length, 22);
+    h.writeUInt16LE(nb.length, 26);
+    chunks.push(h, nb, db);
+  }
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
+function makePack(entries) {
+  const parts = [Buffer.from('WCFO')];
+  const hd = Buffer.alloc(8);
+  hd.writeUInt32LE(1, 0);
+  hd.writeUInt32LE(entries.length, 4);
+  parts.push(hd);
+  for (const [name, content] of entries) {
+    const nb = Buffer.from(name, 'utf8');
+    const db = Buffer.isBuffer(content) ? content : Buffer.from(String(content), 'utf8');
+    const nl = Buffer.alloc(2); nl.writeUInt16LE(nb.length, 0);
+    const dl = Buffer.alloc(4); dl.writeUInt32LE(db.length, 0);
+    parts.push(nl, nb, dl, db);
+  }
+  return new Uint8Array(Buffer.concat(parts));
+}
+
+(async function () {
+  const zip = makeStoredZip([
+    ['OFD.xml', '<ofd:OFD/>'],
+    ['Doc_0/Pages/Page_0/Content.xml', '<ofd:Page><ofd:TextCode>电子发票（普通发票）</ofd:TextCode><ofd:TextCode>价税合计 ¥123.45</ofd:TextCode></ofd:Page>']
+  ]);
+  const info = await WCF.OFD.inspect(zip, 'sample.ofd');
+  ok('ofd textcode extracted', /价税合计/.test(info.text) && /123\.45/.test(info.text), info.text);
+  const ofdRec = WCF.Extract.parseText(info.text);
+  ok('ofd record amount', ofdRec.amount === 123.45, '' + ofdRec.amount);
+
+  const pack = makePack([
+    ['worker.min.js', 'worker'],
+    ['tesseract-core-simd-lstm.wasm.js', 'simd'],
+    ['tesseract-core-lstm.wasm.js', 'core'],
+    ['chi_sim.traineddata.gz', 'chi'],
+    ['eng.traineddata.gz', 'eng']
+  ]);
+  const loaded = await WCF.OCR.loadPack(pack.buffer);
+  ok('ocr pack version', loaded.version === '1', loaded.version);
+  ok('ocr pack ready', WCF.OCR.isReady() === true);
+  let badRejected = false;
+  try { await WCF.OCR.loadPack(new Uint8Array([1, 2, 3, 4]).buffer); }
+  catch (e) { badRejected = true; }
+  ok('ocr bad pack rejected', badRejected);
+
+  console.log(out.join('\n'));
+  console.log(`\nTOTAL pass=${pass} fail=${fail}`);
+  process.exit(fail ? 1 : 0);
+})();

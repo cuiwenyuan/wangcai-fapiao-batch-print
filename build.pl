@@ -25,6 +25,8 @@ sub writef {
 my $shell = slurp('src/ui/shell.html');
 my $css   = slurp('src/ui/style.css');
 my $pdflib = slurp('.build/vendor/pdf-lib.min.js');
+my $pdfjs = slurp('.build/vendor/pdf.min.js');
+my $tesseract = slurp('.build/vendor/ocr/tesseract.min.js');
 
 # 文本提取改为纯 pdf-lib（core/pdftext.js），不再内联 pdf.js 与 worker：
 # 此前 Standard/Pro 各内联约 1.4MB 的 pdf.min.js + pdf.worker.min.js，仅用于 getTextContent，
@@ -95,17 +97,43 @@ HTML
         libs => ['pdf-lib'],
         size_limit => 10 * 1024 * 1024,
     },
+    ultra => {
+        label => 'Ultra OCR版',
+        accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
+        features => { extract => 1, formats => 1, pro => 1, ofd => 1, ocr => 1 },
+        limits => { mb => 50, files => 500 },
+        extra_html => <<'HTML',
+<div class="xpanel">
+  <h4>OFD / 扫描票 OCR（Ultra）</h4>
+  <div class="actions">
+    <button type="button" id="btn-load-ocr-pack" class="btn">加载本地 OCR 资源包</button>
+    <input type="file" id="ocr-pack-input" accept=".wcfpack" hidden>
+    <span id="ocr-pack-status" class="hint">未加载 · 资源包本地读入，不联网</span>
+  </div>
+  <p class="hint">Ultra：OFD 字段识别；图片型 OFD、图片发票与无文本层 PDF 在加载资源包后走本地 OCR。OCR 不写缓存、不联网；打印仍请从税务系统另存官方 PDF。</p>
+</div>
+HTML
+        js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
+                  p1/extract.js p1/dedup.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js p1/reimburse.js p1/ofd.js p1/ocr.js
+                  core/app.js)],
+        libs => ['pdf-lib', 'pdfjs', 'tesseract'],
+        size_limit => 2 * 1024 * 1024,
+    },
 );
 
 my @lines;
-for my $ed (qw(lite standard pro)) {
+for my $ed (qw(lite standard pro ultra)) {
     my $e = $EDITIONS{$ed};
     my $features_js = 'window.__WCF_FEATURES__=' . json_bool($e->{features}) . ';'
         . 'window.__WCF_LIMITS__=' . json_limits($e->{limits}) . ';'
         . 'window.__WCF_ALLOWED_EXTS__=' . json_str($e->{accept}) . ';';
     my $safe_pdflib = $pdflib; $safe_pdflib =~ s{</script}{<\\/script}gi;
+    my $safe_pdfjs = $pdfjs; $safe_pdfjs =~ s{</script}{<\\/script}gi;
+    my $safe_tesseract = $tesseract; $safe_tesseract =~ s{</script}{<\\/script}gi;
     my $lib_js = '';
     $lib_js .= $safe_pdflib . "\n" if grep { $_ eq 'pdf-lib' } @{$e->{libs}};
+    $lib_js .= $safe_pdfjs . "\n" if grep { $_ eq 'pdfjs' } @{$e->{libs}};
+    $lib_js .= $safe_tesseract . "\n" if grep { $_ eq 'tesseract' } @{$e->{libs}};
     my $app_js = "/* __WCF_APP_CODE_START__ */\n" . $features_js . "\n";
     for my $m (@{$e->{js}}) { $app_js .= "/* ==== $m ==== */\n" . slurp("src/$m") . "\n"; }
     $app_js .= "/* __WCF_APP_CODE_END__ */\n";
@@ -133,7 +161,33 @@ for my $ed (qw(lite standard pro)) {
     push @lines, sprintf("%-10s %9d bytes  limit=%9d  %-4s  sha256=%s", $ed, $sz, $e->{size_limit}, $ok, $sha);
     push @lines, "";
 }
+my ($pack_sz, $pack_sha) = write_ocr_pack();
+push @lines, sprintf("%-10s %9d bytes  limit=%9d  %-4s  sha256=%s", 'ocr-pack', $pack_sz, 0, 'OK', $pack_sha);
+push @lines, "";
 print "构建完成（$VER）：\n", join("\n", @lines), "\n";
+
+sub write_ocr_pack {
+    my @names = qw(manifest.json worker.min.js tesseract-core-simd-lstm.wasm.js tesseract-core-lstm.wasm.js chi_sim.traineddata.gz eng.traineddata.gz);
+    my @entries;
+    for my $n (@names) {
+        my $p = ".build/vendor/ocr/$n";
+        next if $n eq 'manifest.json' && !-f "$ROOT/$p";
+        die "缺少 OCR 资源：$p\n" unless -f "$ROOT/$p";
+        push @entries, [$n, slurp($p)];
+    }
+    for my $p (sort glob("$ROOT/.build/vendor/ocr/LICENSE*")) {
+        my $n = $p; $n =~ s{.*/}{};
+        push @entries, [$n, slurp(".build/vendor/ocr/$n")];
+    }
+    push @entries, ['pdf.worker.min.js', slurp('.build/vendor/pdf.worker.min.js')];
+    my $out = 'WCFO' . pack('VV', 1, scalar @entries);
+    for my $e (@entries) {
+        my ($n, $d) = @$e;
+        $out .= pack('v', length($n)) . $n . pack('V', length($d)) . $d;
+    }
+    writef('dist/wcf-ocr-pack.wcfpack', $out);
+    return (-s "$ROOT/dist/wcf-ocr-pack.wcfpack", sha256_hex(slurp('dist/wcf-ocr-pack.wcfpack')));
+}
 
 sub json_bool {
     my ($f) = @_;
