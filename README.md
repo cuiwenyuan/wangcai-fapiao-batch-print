@@ -1,16 +1,16 @@
 # 旺财发票打印助手
 
-单文件 HTML 的隐私可验证**中国数电发票（含火车票发票）**批量合并打印工具。**文件不出本机 · 打开即用 · 零外发 · 三档部署 · MIT**。
+单文件 HTML 的隐私可验证**中国数电发票（含火车票发票）**批量合并打印工具。**四版本（Ultra > Pro > Standard > Lite）· 三档部署 · MIT**。
 
 ## 快速开始
 
 ### 方式一：官方构建（推荐）
 
-通过爱发电店铺获取开箱即用的官方构建，**Lite 限时 ¥1（原价 ¥9.9）**，Standard ¥29 / Pro ¥49 / 全家桶 ¥59，企业授权 ¥99 起：
+通过爱发电店铺获取开箱即用的官方构建，**Lite 限时 ¥1（原价 ¥9.9）**，Standard ¥29 / Pro ¥49 / 全家桶 ¥59；Ultra OCR版为最高档，单独咨询购买，企业授权 ¥99 起：
 
 👉 [旺财发票打印助手 · 爱发电官方店铺](https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f)
 
-官方构建包含：按版本档位验证过的单文件 HTML、授权证书（个人 / 企业两种主体）、**永久免费更新**与邮件支持。企业授权 1 个纳税主体内团队设备不限数量，可提供可报销电子发票。
+官方构建包含：按版本档位验证过的单文件 HTML（Ultra 另含本地 OCR 资源包）、授权证书（个人 / 企业两种主体）、**永久免费更新**与邮件支持。企业授权 1 个纳税主体内团队设备不限数量，可提供可报销电子发票。
 
 ### 方式二：自行构建（MIT，免费）
 
@@ -22,13 +22,14 @@ perl build.pl
 
 构建产物在 `dist/` 下（不入库，构建即生成），双击任一 HTML 即可用（`file://` 下可用）：
 
-| 文件 | 版本 | 体积目标 | 能力 |
+| 文件 | 版本 | 体积门禁 | 能力 |
 | --- | --- | --- | --- |
-| `wangcai-fapiao-batch-print-lite.html` | Lite | < 2MB | PDF 拼版（2/3/4/6/10 合 1 + 自定义行列）、裁剪线/编号、打印/下载、CSP + 隐私自检 |
-| `wangcai-fapiao-batch-print-standard.html` | Standard | 3–5MB | Lite + 信息提取（含火车票字段）、查重、报销单、CSV/财务三表、数电票 XML/OFD/图片 |
-| `wangcai-fapiao-batch-print-pro.html` | Pro | 6–10MB | Standard + 完整识别、OFD 结构化、HEIC、一式两份、自动裁边 |
+| `wangcai-fapiao-batch-print-lite.html` | Lite 轻量版 | < 2MB | PDF 拼版（2/3/4/6/10 合 1 + 自定义行列）、裁剪线/编号、打印/下载、CSP + 隐私自检 |
+| `wangcai-fapiao-batch-print-standard.html` | Standard 标准版 | < 5MB | Lite + 信息提取（含火车票字段）、查重、报销单、CSV/财务三表、数电票 XML/OFD/图片 |
+| `wangcai-fapiao-batch-print-pro.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、完整财务交付；OFD 走页面图像路线 |
+| `wangcai-fapiao-batch-print-ultra.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件/单批上限最高 |
 
-> 实际体积：Lite ≈ 0.59MB，Standard ≈ 0.61MB，Pro ≈ 0.61MB（均低于门禁上限）。
+> 实际体积：Lite ≈ 0.59MB，Standard ≈ 0.62MB，Pro ≈ 0.62MB，Ultra 主 HTML ≈ 1.02MB + `wcf-ocr-pack.wcfpack` ≈ 12.25MiB（均低于门禁上限）。
 
 ## 三档部署
 
@@ -50,9 +51,10 @@ perl build.pl
 环境：Perl（构建）+ Python 3（校验）。库已内联在 `.build/vendor/`，**无需 Node/npm 即可构建**。
 
 ```bash
-perl build.pl                       # 生成三版本单文件 HTML + SHA-256 + 体积门禁
-python test/verify_build.py         # 构建门禁：无外链/无业务外发/CSP/体积/元素/哈希
-python test/run_unit.py             # 核心逻辑单元测试（需 quickjs Python 包）
+perl build.pl                                                       # 生成四版本单文件 HTML + Ultra OCR 资源包 + SHA-256 + 体积门禁
+py -3 test/verify_build.py                                          # 构建门禁：无外链/无业务外发/CSP/体积/元素/哈希
+.build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 核心逻辑单元测试
+.build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 拼版与隐私集成测试
 ```
 
 如需更新内联库版本，从 npm 下载 `pdf-lib` 的 UMD 文件到 `.build/vendor/`：
@@ -64,12 +66,12 @@ python test/run_unit.py             # 核心逻辑单元测试（需 quickjs Pyt
 
 ```
 src/
-  core/    util / layout / privacy / importer / pdfengine / export / pdfbox / pdftext / app
-  p1/      extract / dedup / reimburse / sortrename / excel / csv / formats
+  core/    util / layout / privacy / importer / crop / pdfbox / pdftext / contentbox / pdfengine / export / app
+  p1/      extract / dedup / reimburse / sortrename / excel / csv / formats / ofd / ocr
   ui/      shell.html（页面骨架 + CSP）/ style.css
-test/      verify_build.py / run_unit.py / unit.html
-docs/      PRD.md/html、DEV_PLAN.md/html
-dist/      构建产物（三版本单文件 HTML）
+test/      verify_build.py / run_unit.js / run_integration.js / run_e2e.js
+docs/      PRD.md/html、DEV_PLAN.md/html、VERIFY_REPORT.md
+dist/      构建产物（四版本单文件 HTML + Ultra OCR 资源包，不入库）
 ```
 
 文档：`docs/PRD.md`（需求权威源）、`docs/DEV_PLAN.md`（开发计划与全流程测试方案）。

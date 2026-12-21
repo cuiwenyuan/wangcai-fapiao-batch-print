@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>旺财发票打印助手 · 数电发票批量合并打印 · 文件不出本机</title>
-<meta name="description" content="单文件 HTML、打开即用。数电发票 / 火车票发票批量合并打印，自动裁边、查重、识别打车与火车票，CSV/Excel 三表导出。Lite 限时 ¥1，文件不出本机。">
+<meta name="description" content="单文件 HTML、打开即用。数电发票 / 火车票发票批量合并打印，自动裁边、查重、识别打车与火车票，CSV/Excel 三表导出。Ultra OCR版支持本地 OCR 与 OFD 字段识别；Lite 限时 ¥1，文件不出本机。">
 <style>
 :root{
   --brand:#07C160; --brand-dark:#06AD56; --brand-soft:#e8f7ef;
@@ -116,13 +116,15 @@ td .no{color:#c4c9d0}
 td .lite-tag{font-size:11px;background:var(--brand-soft);color:var(--brand-dark);padding:2px 8px;border-radius:999px}
 col-pro{background:#fff}
 .pro-col{background:#f2fbf6}
+.ultra-col{background:#fff8e8}
 tr:hover td{background:#fafcfa}
 .price-cell{font-weight:700;color:var(--brand-dark)}
 .price-cell.free{color:var(--brand-dark)}
 
 /* pricing */
-.price-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
-@media(max-width:800px){.price-grid{grid-template-columns:1fr}}
+.price-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+@media(max-width:1000px){.price-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.price-grid{grid-template-columns:1fr}}
 .price-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px 22px;position:relative}
 .price-card.hl{border-color:var(--brand);box-shadow:0 6px 20px rgba(7,193,96,.14)}
 .price-card .tag{position:absolute;top:-11px;right:16px;background:var(--brand);color:#fff;font-size:11px;padding:3px 10px;border-radius:999px}
@@ -137,6 +139,8 @@ tr:hover td{background:#fafcfa}
 .price-card .buy:hover{border-color:var(--brand);color:var(--brand-dark)}
 .price-card.hl .buy{background:var(--brand);border-color:var(--brand);color:#fff}
 .price-card.hl .buy:hover{background:var(--brand-dark)}
+.price-card.ultra-card{border-color:#e3b341;box-shadow:0 6px 20px rgba(227,179,65,.12)}
+.price-card.ultra-card .tag{background:#e3b341}
 
 /* purchase flow */
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
@@ -203,7 +207,7 @@ footer .sep{margin:0 10px;color:#d5d8de}
     <p class="sub">中国数电发票 / 火车票发票批量合并打印。单个 HTML 文件、打开即用——不安装、不联网、<b>文件不出本机</b>。</p>
     <div class="cta-row">
       <a class="btn primary" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">限时 ¥1 · 获取 Lite 官方构建</a>
-      <a class="btn" href="#compare">查看三版本差异</a>
+      <a class="btn" href="#compare">查看四版本差异</a>
     </div>
     <p class="trust">CSP 锁定 <b>connect-src 'none'</b> · 运行时外发计数 <b>0</b> · 发票数据全程内存驻留</p>
   </div>
@@ -267,37 +271,41 @@ footer .sep{margin:0 10px;color:#d5d8de}
 
 <section id="compare">
   <div class="wrap">
-    <h2>三个版本，按需选择</h2>
-    <p class="lead">同一份代码按档构建：Lite 打开即用，Standard 补齐识别与导出，Pro 解锁全部财务交付能力。</p>
+    <h2>四个版本，按需选择</h2>
+    <p class="lead">同一份代码按档构建：Lite 专注拼版，Standard 补齐识别与导出，Pro 解锁完整财务交付，Ultra 再增加本地 OCR / OFD 字段识别。能力依次递增。</p>
     <div class="tbl-wrap">
       <table>
         <thead>
           <tr>
-            <th style="width:26%">能力对比</th>
+            <th style="width:22%">能力对比</th>
             <th>Lite 轻量版</th>
             <th>Standard 标准版</th>
-            <th class="pro-col" style="color:var(--brand-dark)">Pro 完整版</th>
+            <th class="pro-col">Pro 完整版</th>
+            <th class="ultra-col" style="color:var(--brand-dark)">Ultra OCR版</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>个人授权</td><td class="price-cell free">¥1 限时（原价 ¥9.9）</td><td class="price-cell">¥29 买断</td><td class="price-cell pro-col">¥49 买断</td></tr>
-          <tr><td>企业授权（按主体买断）</td><td class="price-cell">¥99</td><td class="price-cell">¥199</td><td class="price-cell pro-col">¥299</td></tr>
-          <tr><td>单个文件上限</td><td>2 MB</td><td>10 MB</td><td class="pro-col">25 MB</td></tr>
-          <tr><td>单批数量</td><td>20 份</td><td>100 份</td><td class="pro-col">300 份</td></tr>
-          <tr><td>数电发票 PDF 批量合并打印</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>自动裁边 + 三种填充方式</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>图片发票（JPG/PNG/WebP）拼版</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>打车 / 火车票识别与标签</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>重复发票自动查重</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>CSV 明细导出</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>财务三表 Excel</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>OFD / XML 识别入账</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>一式两份 / 多份拼版</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>费用 / 差旅报销单合并打印</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>HEIC 图片支持</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>单文件 HTML · 免安装 · 零外发</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>个人授权</td><td class="price-cell free">¥1 限时（原价 ¥9.9）</td><td class="price-cell">¥29 买断</td><td class="price-cell pro-col">¥49 买断</td><td class="price-cell ultra-col">咨询购买</td></tr>
+          <tr><td>企业授权（按主体买断）</td><td class="price-cell">¥99</td><td class="price-cell">¥199</td><td class="price-cell pro-col">¥299</td><td class="price-cell ultra-col">咨询购买</td></tr>
+          <tr><td>单个文件上限</td><td>2 MB</td><td>10 MB</td><td class="pro-col">25 MB</td><td class="ultra-col">50 MB</td></tr>
+          <tr><td>单批数量</td><td>20 份</td><td>100 份</td><td class="pro-col">300 份</td><td class="ultra-col">500 份</td></tr>
+          <tr><td>数电发票 PDF 批量合并打印</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>自动裁边 + 三种填充方式</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>图片发票（JPG/PNG/WebP）拼版</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>打车 / 火车票识别与标签</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>重复发票自动查重</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>CSV 明细导出</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>财务三表 Excel</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>OFD / XML 识别入账</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>OFD 字段识别（TextCode）</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="no">—</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>本地 OCR（图片 / 扫描 PDF / 图片型 OFD）</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="no">—</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>一式两份 / 多份拼版</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>费用 / 差旅报销单合并打印</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>HEIC 图片支持</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
+          <tr><td>单文件 HTML · 免安装 · 零外发</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td><td class="ultra-col"><span class="yes">✓</span></td></tr>
         </tbody>
       </table>
+      <p class="hint" style="padding:10px 16px">Ultra 的主 HTML 仍为单文件；OCR / OFD 能力来自用户本地选择的 `.wcfpack` 资源包，不联网、不写缓存。</p>
     </div>
   </div>
 </section>
@@ -305,7 +313,7 @@ footer .sep{margin:0 10px;color:#d5d8de}
 <section id="price" style="background:#fff;border-top:1px solid var(--line)">
   <div class="wrap">
     <h2>授权定价</h2>
-    <p class="lead">源码 MIT 开源、自由使用；付费获得官方构建分发、授权证书与版本更新支持。均为<b style="color:var(--ink)">买断制</b>，一次付费永久使用、永久免费更新。</p>
+    <p class="lead">源码 MIT 开源、自由使用；付费获得官方构建分发、授权证书与版本更新支持。Lite / Standard / Pro 为<b style="color:var(--ink)">买断制</b>，一次付费永久使用、永久免费更新；Ultra 为最高档，单独咨询购买。</p>
 
     <div class="price-grid">
       <div class="price-card">
@@ -348,12 +356,26 @@ footer .sep{margin:0 10px;color:#d5d8de}
         <!-- 已接入爱发电商品 -->
         <a class="buy" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">立即购买 ¥49</a>
       </div>
+      <div class="price-card ultra-card">
+        <span class="tag">最强</span>
+        <h3>Ultra OCR版</h3>
+        <div class="for">扫描件 / 图片型 OFD · 本地识别</div>
+        <div class="num" style="font-size:26px">咨询购买<small> 个人 / 企业</small></div>
+        <ul>
+          <li>单文件 ≤ 50MB · 单批 ≤ 500 份</li>
+          <li>Pro 全部财务交付能力</li>
+          <li>OFD 字段识别 + 本地 OCR</li>
+          <li>资源包本地读入 · 不联网 · 不写缓存</li>
+        </ul>
+        <!-- 已接入爱发电商品 -->
+        <a class="buy" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">咨询 Ultra</a>
+      </div>
     </div>
 
     <div class="bundle">
       <div>
-        <h3>全家桶 · 三版本一次拿下</h3>
-        <p>Lite + Standard + Pro 全部解锁，按主体统一管理授权。适合需要在不同场景间切换的团队与个人。</p>
+        <h3>全家桶 · Lite + Standard + Pro</h3>
+        <p>三版本一次拿下，按主体统一管理授权；Ultra OCR版为最高档，不含在三版本全家桶内，请单独咨询。适合需要在不同场景间切换的团队与个人。</p>
         <!-- 已接入爱发电商品 -->
         <a class="btn" href="https://ifdian.net/item/027e4bf2faa311f1903c525400c8052f" target="_blank" rel="noopener">咨询购买</a>
       </div>
@@ -398,10 +420,10 @@ footer .sep{margin:0 10px;color:#d5d8de}
           <span class="tag">滴滴等网约车行程发票</span>
         </div>
         <div class="fmt">
-          <div><b>可批量合并打印</b>数电发票 PDF（含铁路电子客票、网约车行程发票）· 扫描图片 JPG / PNG / WebP（Pro 另支持 HEIC）</div>
-          <div><b>仅识别入账</b>OFD / XML 版式文件，请从税务系统另存 PDF 打印件后参与拼版</div>
-          <div><b>打印范围</b>导入文件按页计数拼版，OFD/XML 不计入打印页数；无文本层的扫描件可直接拼版，但不参与信息识别与查重</div>
-          <p class="hint">各版本支持的文件类型随档位递增：Lite 仅 PDF，Standard 增加 OFD/XML 与图片，Pro 追加 HEIC——详见上方版本对比表。</p>
+          <div><b>可批量合并打印</b>数电发票 PDF（含铁路电子客票、网约车行程发票）· 扫描图片 JPG / PNG / WebP（Pro / Ultra 另支持 HEIC）</div>
+          <div><b>识别入账</b>OFD / XML 版式文件可识别字段入账；打印仍请从税务系统另存官方 PDF 后参与拼版</div>
+          <div><b>打印范围</b>导入文件按页计数拼版，OFD/XML 不计入打印页数；无文本层扫描件在 Lite/Standard/Pro 可直接拼版但不参与识别，Ultra 加载本地资源包后可 OCR 识别</div>
+          <p class="hint">各版本支持的文件类型随档位递增：Lite 仅 PDF，Standard 增加 OFD/XML 与图片，Pro 追加 HEIC，Ultra 再增加本地 OCR 与 OFD 字段识别——详见上方版本对比表。</p>
         </div>
       </div>
       <details open>
@@ -414,7 +436,7 @@ footer .sep{margin:0 10px;color:#d5d8de}
       </details>
       <details>
         <summary>应该选哪个版本？</summary>
-        <p>偶尔打几张报销票：Lite 限时 ¥1 象征价即可。每月固定批量合并打印、需要查重和 Excel 台账：Standard。需要一式两份、报销单合并、HEIC 等：Pro。个人买断随时可升级，补差价即可；企业请选对应档位的企业授权。</p>
+        <p>偶尔打几张报销票：Lite 限时 ¥1 象征价即可。每月固定批量合并打印、需要查重和 Excel 台账：Standard。需要一式两份、报销单合并、HEIC 等：Pro。扫描件、图片型 OFD 或无文本层 PDF 也要本地识别：选最高档 Ultra（咨询购买）。Lite / Standard / Pro 个人买断随时可升级，补差价即可；企业请选对应档位的企业授权。</p>
       </details>
       <details>
         <summary>购买后如何收到商品？</summary>

@@ -1,6 +1,6 @@
 # 旺财发票打印助手 · 产品需求文档（PRD）
 
-> 版本：**v0.1** ｜ 日期：2026-12-17 ｜ 状态：**需求定稿，可进入原型/编码**  
+> 版本：**v0.2** ｜ 日期：2026-12-21 ｜ 状态：**需求增补，四档口径与当前实现对齐**\
 > 仓库：`wangcai-fapiao-batch-print`（GitHub）
 > 建议 GitHub 仓库：`https://github.com/cuiwenyuan/wangcai-fapiao-batch-print`（已核实未占用）  
 > 一句话定位：**文件不出本机 · 打开即用 · 单文件 HTML 可本地 / 局域网 / 互联网三档部署的中国数电发票（含火车票发票）批量合并打印工具。**  
@@ -168,7 +168,7 @@
 
 - 支持拖拽多文件、点击选择、文件夹选择（`webkitdirectory`）。
 - 格式：**中国数电发票 PDF（主，含火车票发票 / 铁路电子客票发票）**；P0 至少覆盖含文本层的标准数电发票 PDF。
-- 单个文件上限、批量上限可配置（建议默认 ≤20MB/个、≤300 个/批）；**不设「次数/天」门槛**。
+- 单个文件上限、批量上限按档位配置：Lite 2MB/20、Standard 10MB/100、Pro 25MB/300、Ultra 50MB/500；**不设「次数/天」门槛**。
 - 文件进入后只在内存保留 `ArrayBuffer` / `File` 引用，不做持久化。
 - 列表展示：文件名、大小、页数、识别状态、可排序、可删除、可清空。
 - 拒绝项明确提示：加密 PDF、扫描件无文本层、损坏文件、非中国数电发票格式（如收据、工资表等非发票类财务凭证）。
@@ -211,14 +211,14 @@
 - **FR-06 信息提取与统计**：从 PDF 文本层提取金额、发票号码、日期、销方；火车票发票（铁路电子客票发票）额外识别乘车人、车次、行程区间、票价等字段；实时汇总；导出 CSV / Excel。
 - **FR-07 查重**：按发票号码 + 金额指纹比对，重复票标红并提示；跨批次可导入历史台账（仅本地文件）。
 - **FR-08 报销单**：内置费用/差旅模板，可识别填充或手填；报销单与发票合并为一份可打印 PDF；导出明细 Excel。
-- **FR-09 格式扩展**：**数电票 XML** 结构化解析；**OFD** 解析（页面图像路线，明确提示不保留文字层与签章）；JPG/PNG/WebP 照片转 PDF。
+- **FR-09 格式扩展**：**数电票 XML** 结构化解析；**OFD** 识别入账（Standard/Pro 走页面或文本路线并提示打印另存官方 PDF，Ultra 额外支持 `<TextCode>` 字段识别与图片型 OFD 的本地 OCR 兜底）；JPG/PNG/WebP 照片转 PDF，HEIC 由 Pro/Ultra 支持。
 - **FR-10 一键复制副本**：为同票多份场景生成副本（合规边界见 §10 D，需加合规提示 + 二次确认）。
 - **FR-11 排序与重命名**：按开票日期 / 金额 / 文件名排序；按发票字段（票号、日期、金额、销方）批量重命名导出文件。
 - **FR-12 财务三表 Excel**：明细台账 + 费用分类汇总 + 查重核查表，参考票汇 Pro。
 
 ### 5.3 P2 · 可以有
 
-- HEIC（iPhone 原图）转 PDF（依赖 wasm，体积代价大）。
+- HEIC（iPhone 原图）转 PDF 已交付并纳入 Pro/Ultra；后续仅评估移动端 HEIC 解码体验。
 - 移动端响应式适配；从微信聊天文件/相册导入的类小程序体验。
 - 本地抬头/税号核验、跨月防重台账、官网验真辅助跳转。
 - 自定义模板与版面配置导出/导入（仅配置文件，不含票据）。
@@ -227,16 +227,18 @@
 
 ### 5.4 子版本划分（A/B/C 能力全做，分子版本）
 
-同一套源码、同一条构建管线，按「能力深度 / 体积」产出三个单文件 HTML；三者**均为 MIT、均零外发、均三档可部署**，仅内置能力不同。
+同一套源码、同一条构建管线，按「能力深度 / 体积」产出四个单文件 HTML；四者**均为 MIT、均零外发、均三档可部署**，能力依次递增：**Ultra > Pro > Standard > Lite**。
 
-| 子版本 | 对应决策项 | 体积目标 | 内置能力 | 适用人群 |
-| --- | --- | --- | --- | --- |
-| **Lite 轻量版** | A-方案C（无文本提取） | **< 2MB** | PDF 导入、**2/3/4/6/10 合 1 + 自定义行列**、裁剪线/编号、打印/下载、CSP + 隐私自检；**不做识别/统计** | 只需拼版打印、追求极致轻量与内网分发 |
-| **Standard 标准版**（默认推荐） | A-方案B + B-方案A（OFD 页面图像） | **3–5MB** | Lite 全部 + **精简中文 CMap 识别**（金额/票号/汇总/查重）+ 数电票 XML + OFD 页面图像 + JPG/PNG/WebP + 报销单/Excel | 绝大多数财务、代账、报销场景 |
-| **Pro 完整版** | A-方案A + B-方案B（OFD 结构化）+ C-方案A（HEIC） | **6–10MB** | Standard 全部 + **完整中文 CMap 识别** + **OFD 结构化解析** + **HEIC** + 财务三表 Excel + 自动裁边/一式两份 | 事务所、企业财务共享中心、格式复杂场景 |
+| 子版本 | 对应决策项 | 单文件 / 单批上限 | 体积门禁 | 内置能力 | 适用人群 |
+| --- | --- | --- | --- | --- | --- |
+| **Lite 轻量版** | A-方案C（无文本提取） | 2MB / 20 | **< 2MB** | PDF 导入、**2/3/4/6/10 合 1 + 自定义行列**、裁剪线/编号、打印/下载、CSP + 隐私自检；**不做识别/统计** | 只需拼版打印、追求极致轻量与内网分发 |
+| **Standard 标准版** | A-方案B + B-方案A（OFD 页面图像） | 10MB / 100 | **< 5MB** | Lite 全部 + **信息提取与查重**（金额/票号/汇总）+ 数电票 XML + OFD 页面图像 + JPG/PNG/WebP + 报销单/Excel/财务三表 | 绝大多数财务、代账、报销场景 |
+| **Pro 完整版** | A-方案A + C-方案A（HEIC）+ 财务交付增强 | 25MB / 300 | **< 10MB** | Standard 全部 + 完整识别 + HEIC + 一式两份；**OFD 走页面图像路线**，不保留文字层与签章 | 事务所、企业财务共享中心、复杂格式场景 |
+| **Ultra OCR版** | B-方案C（OFD 字段）+ G（本地 OCR） | 50MB / 500 | 主 HTML **< 2MB** + 本地 `.wcfpack` | Pro 全部能力 + **OFD `<TextCode>` 字段识别** + 图片/扫描 PDF/图片型 OFD 本地 OCR；不联网、不写缓存 | 扫描件、图片型 OFD、无文本层 PDF 需要本地识别的场景 |
 
-- 版本差异通过**构建期 feature flag** 控制，不维护三份分叉代码。
-- 官网/仓库首页明确三档对比表，用户按需求下载；**三个版本功能都不设额度、不设 VIP**。
+- 版本差异通过**构建期 feature flag** 控制：Lite `{}` → Standard `{extract, formats}` → Pro `{extract, formats, pro}` → Ultra `{extract, formats, pro, ofd, ocr}`；不维护四份分叉代码。
+- Ultra 的主 HTML 保持轻量，OCR/OFD 能力由用户本地选择的 `.wcfpack` 提供；该资源包不入库、不联网、不写缓存。
+- 官网/仓库首页明确四档对比表，用户按需求下载；Lite/Standard/Pro 保留现有买断价格与三版本全家桶，Ultra 单独咨询购买；**产品功能不设次数/天、不设 VIP**。
 - 命名参考：erma0/fapiao-print 的「轻量版 / OCR 版 / 绿色版」发行策略已被市场验证。
 
 ---
@@ -248,7 +250,7 @@
 | 性能 | 100 张标准 A4 发票拼版 ≤ 10s；300 张 ≤ 30s（中端 Windows PC，Chrome/Edge）；内存峰值 < 500MB |
 | 兼容性 | Edge / Chrome 最近两个大版本；Windows 10/11 为主，macOS 尽力；`file://` 与 `http(s)://` 均可用 |
 | 隐私 | 业务数据外发请求数 = **0**；无第三方域名请求；无 Cookie / 无账号 / 无遥测 |
-| 体积 | **Lite < 2MB / Standard 3–5MB / Pro 6–10MB**；构建后按版本做体积门禁 |
+| 体积 | **Lite < 2MB / Standard < 5MB / Pro < 10MB / Ultra 主 HTML < 2MB + 本地 OCR 资源包**；构建后按版本做体积门禁 |
 | 可靠性 | 单张失败不影响整批 |
 | 可维护性 | 源码模块化；构建产物单文件；核心解析逻辑有单元测试 |
 | 合规 | 不修改原始发票；「复制副本」功能带合规提示 + 二次确认；隐私政策与 MIT 许可证清晰 |
@@ -279,22 +281,23 @@
 | 能力 | 候选 | 取舍 |
 | --- | --- | --- |
 | PDF 拼版 / 合并 | **pdf-lib**（内联） | 纯 JS、可复制页面内容流做矢量变换；避免栅格化导致印章/二维码失真 |
-| 文本层提取 | **pdf.js + 中文 CMap**（内联） | 按子版本切分：Lite 不带、Standard 精简、Pro 完整；见 §5.4 |
-| OFD | JSZip + XML 解析 | Standard 走页面图像；Pro 尝试结构化解析；均明确不保留数字签章 |
+| 文本层提取 | pdf.js / pdf-lib 内容流解析 | Lite 不带；Standard/Pro/Ultra 提取文本层字段；见 §5.4 |
+| OFD | ZIP/XML 解析 | Standard/Pro 识别入账并提示另存官方 PDF；Ultra 额外解析 `<TextCode>` 字段并对图片型 OFD 走 OCR |
 | 数电票 XML | 结构化 XML 解析 | 确定性高、体积省，优先于 OCR |
-| Excel | SheetJS 内联或手写极简 XLSX 生成 | Standard/Pro 内置财务三表；Lite 不内置 |
-| 图片 / HEIC | Canvas；HEIC 用 libheif wasm | HEIC 仅 Pro 内置；避免 Lite/Standard 体积失控 |
-| 打包 | Vite / esbuild + `vite-plugin-singlefile`（或等价内联脚本） | 构建期把 JS/CSS/字体全部内联，产出单个 HTML |
+| Excel | SheetJS 内联或手写极简 XLSX 生成 | Standard/Pro/Ultra 内置财务三表；Lite 不内置 |
+| 图片 / HEIC | Canvas；HEIC 解码 | Pro/Ultra 支持 HEIC；避免 Lite/Standard 体积失控 |
+| 本地 OCR | tesseract.js + `tessdata_fast` + 本地 `.wcfpack` | 仅 Ultra；core 内嵌 Worker、语言数据从资源包读入，`cacheMethod:'none'`；不联网、不写缓存 |
+| 打包 | Perl `build.pl` + 内联脚本 | 构建期把 JS/CSS/库内联，产出四个单文件 HTML + 一个 Ultra OCR 资源包 |
 | 隐私自检 | 包装 `fetch`/`XHR`/`sendBeacon`/`WebSocket` + CSP `connect-src 'none'` | 双层保险；自检面板给出用户可理解的「外发 0 次」证据 |
-| 多版本构建 | feature flag + 三条 build script | 单一源码树产出 Lite/Standard/Pro，避免分叉 |
+| 多版本构建 | feature flag + 四条构建配置 | 单一源码树产出 Lite/Standard/Pro/Ultra，避免分叉 |
 
 ### 7.3 关键实现约束
 
-- **Worker 处理**：pdf.js worker 用 Blob URL 内联，`worker-src blob:` 放行。
-- **`file://` 限制**：避免 `fetch` 本地资源；所有依赖内联为字符串/Blob；需在首版就验证 `file://` 下 worker 与打印行为。
-- **内存释放**：批次切换/清空时主动置空 `File` 引用与对象 URL。
-- **构建校验**：CI 检查产物中无 `http(s)://` 外链、无 `fetch(`/`XMLHttpRequest(` 业务调用（白名单除外），并生成 SHA-256。
-- **体积门禁**：每个子版本产出后校验体积上限，超限则构建失败并提示裁剪 feature。
+- **Worker 处理**：pdf.js / Tesseract worker 用 Blob URL 内联，`worker-src blob:` 放行；Ultra 的 core wrapper 直接拼入 Worker 脚本，避免 `file://` 下二次 Blob 加载。
+- **`file://` 限制**：避免 `fetch` 本地资源；所有依赖内联为字符串/Blob，Ultra 的语言数据只从用户选择的本地 `.wcfpack` 读入；需在首版就验证 `file://` 下 worker 与打印行为。
+- **内存释放**：批次切换/清空时主动置空 `File` 引用与对象 URL；Ultra 释放资源包时同步 revoke Blob URL、terminate worker、`cacheMethod:'none'` 不写缓存。
+- **构建校验**：CI 检查产物中无 `http(s)://` 外链、无 `fetch(`/`XMLHttpRequest(` 业务调用（白名单除外），并生成 SHA-256；OCR 资源包检查 magic/version/必需条目/长度/体积。
+- **体积门禁**：四个子版本主 HTML 各自校验体积上限，Ultra 另校验主 HTML 与资源包；超限则构建失败并提示裁剪 feature。
 
 ---
 
@@ -315,8 +318,9 @@
 | 里程碑 | 范围 | 验收 |
 | --- | --- | --- |
 | **M1 · Lite 可用闭环** | FR-01/02/03/04/05：单文件 + PDF 导入 + 2/3/4/6/10 合 1 + 自定义行列 + 裁剪线/编号 + 打印/下载 + CSP 自检 + `file://` 验证 | 断网双击可用；自检外发 0；100 张 ≤10s；印章二维码清晰；体积 <2MB |
-| **M2 · Standard 财务交付** | FR-06/07/08/11/12：精简 CMap 识别、汇总、CSV/Excel、查重标红、报销单、排序重命名 | 金额与手工核对一致；重复票被拦截；体积 3–5MB |
-| **M3 · Pro 格式扩展** | FR-09/10 + Pro 档：OFD 结构化、数电票 XML、图片/HEIC、自动裁边、一式两份；三档部署说明 + 隐私政策 + MIT LICENSE | 混合格式同批排版成功；体积 6–10MB；隐私矩阵完整 |
+| **M2 · Standard 财务交付** | FR-06/07/08/11/12：信息提取、汇总、CSV/Excel、查重标红、报销单、排序重命名 | 金额与手工核对一致；重复票被拦截；体积 <5MB |
+| **M3 · Pro 格式扩展** | FR-09/10 + Pro 档：数电票 XML、图片/HEIC、自动裁边、一式两份；三档部署说明 + 隐私政策 + MIT LICENSE | 混合格式同批排版成功；体积 <10MB；隐私矩阵完整 |
+| **追加交付 · Ultra OCR版** | M3 之后新增最高档：OFD `<TextCode>` 字段识别、图片/扫描 PDF/图片型 OFD 本地 OCR、Pro 全部财务能力；本地 `.wcfpack` 不联网不缓存 | 资源包真实上传 OCR 成功；外发计数保持 0；主 HTML <2MB |
 | **M4 · 体验与生态** | P2：移动端、台账、验真辅助、English UI | 按真实反馈迭代 |
 
 ---
@@ -325,12 +329,14 @@
 
 | # | 决策项 | 最终结论 |
 | --- | --- | --- |
-| **A** | 中文识别能力 vs 单文件体积 | **三者全做**：Lite 无识别（<2MB）/ Standard 精简 CMap（3–5MB）/ Pro 完整 CMap（6–10MB），见 §5.4 |
-| **B** | OFD 支持深度 | **两者都做**：Standard 页面图像路线（明确提示不保留文字层/签章）；Pro 尝试结构化解析 |
-| **C** | HEIC 支持 | **做**：仅 Pro 内置 libheif wasm；Lite/Standard 不含，避免体积失控 |
+| **A** | 中文识别能力 vs 单文件体积 | **四档递增**：Lite 无识别 / Standard 信息提取 / Pro 完整识别 / Ultra 再叠加本地 OCR；见 §5.4 |
+| **B** | OFD 支持深度 | Standard/Pro 识别入账并提示另存官方 PDF；Ultra 额外做 `<TextCode>` 字段识别与图片型 OFD 的 OCR 兜底 |
+| **C** | HEIC 支持 | **做**：Pro/Ultra 支持；Lite/Standard 不含，避免体积失控 |
 | **D** | 「一键复制副本绕过 MD5 去重」 | **做**：每次弹合规提示 + 二次确认；仅本地记录，不上传 |
 | **E** | 开源 / 授权 | **全部 MIT**：代码、模板、构建脚本统一 MIT，允许商用、fork、内网私有化 |
 | **F** | 报销单模板 | **内置费用/差旅两套**，后续补自定义模板上传 |
+| **G** | 扫描件 / 图片型 OFD 的 OCR | **做，仅 Ultra**：本地 `.wcfpack`，不联网、不写缓存；其他档位不内置 OCR |
+| **H** | Ultra 定价 | Ultra 为最高档，**咨询购买**；Lite/Standard/Pro 现有价格与三版本全家桶保持不变 |
 
 ---
 
@@ -350,7 +356,7 @@
 | **产品英文名（GitHub 仓库）** | **`wangcai-fapiao-batch-print`** | 已建库；副标题可用 *Local-first batch printing for Chinese digital invoices incl. railway e-tickets (A4, privacy-first, single-file HTML)* |
 | **GitHub 仓库名（URL）** | **`wangcai-fapiao-batch-print`** | `https://github.com/cuiwenyuan/wangcai-fapiao-batch-print`；已核实当前为 404，**未被占用** |
 | **GitHub Pages** | `https://cuiwenyuan.github.io/wangcai-fapiao-batch-print/` | 静态托管零外发演示站，与 §8 互联网档一致 |
-| **单文件产物名** | `wangcai-fapiao-batch-print-lite.html` / `-standard.html` / `-pro.html` | 与子版本一一对应 |
+| **单文件产物名** | `wangcai-fapiao-batch-print-lite.html` / `-standard.html` / `-pro.html` / `-ultra.html` | 与四档子版本一一对应；Ultra 另配本地 `wcf-ocr-pack.wcfpack` |
 
 > 创建仓库前建议再次在 GitHub 搜索确认占用情况。仓库描述建议写：*单文件 HTML 的隐私可验证中国数电发票（含火车票发票）批量合并打印工具 · 本地/局域网/互联网三档部署 · MIT*。
 
@@ -361,10 +367,10 @@
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
 | 「零外发」被质疑是口号 | 定位失效 | CSP 硬约束 + 自检面板 + MIT 源码 + 发布包哈希 + 隐私矩阵，五重证据 |
-| 三子版本维护成本上升 | 交付复杂度高 | feature flag + 单源码树 + 三条 build script，禁止分叉；CI 体积门禁 |
-| `file://` 下 Worker / 打印受限 | 本地档不可用 | M1 首日即在 `file://` 验证，Worker 走 Blob URL |
-| 扫描件/无文本层发票无法识别 | 用户误解 | 导入时明确提示；Lite 专注拼版，Standard/Pro 才做识别 |
-| AI/OCR 模型联网加载 | 隐私口径破防 | 不引入联网模型；全部能力离线内联，构建后审计网络请求 |
+| 四子版本维护成本上升 | 交付复杂度高 | feature flag + 单源码树 + 四条构建配置，禁止分叉；CI 体积门禁 + 跨版本回归 |
+| `file://` 下 Worker / 打印受限 | 本地档不可用 | M1 首日即在 `file://` 验证；Ultra core 内嵌 Worker、`workerBlobURL:false`，避免二次 Blob 加载 |
+| 扫描件/无文本层发票无法识别 | 用户误解 | 导入时明确提示；Lite 专注拼版，Standard/Pro 不承诺 OCR，Ultra 加载本地包后可 OCR |
+| AI/OCR 模型联网加载 | 隐私口径破防 | 不引入联网模型；Ultra 语言数据只从本地 `.wcfpack` 读入，`cacheMethod:'none'`；构建后审计网络请求 |
 | MD5 副本被用于重复报销 | 合规风险 | 强提示 + 二次确认 + 日志仅本地（§10 D） |
 | 大厂跟进「本地优先」 | 差异化收窄 | 强化「可验证 + 无额度 + MIT + 单文件」组合，而非单点功能 |
 | 竞品许可收紧反衬我们 MIT | 正面机会 | 在 README 与官网突出 MIT 允许商用与私有化 |
