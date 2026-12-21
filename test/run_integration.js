@@ -170,7 +170,7 @@ const driver = `
   ok('outbound counter = 1', ps.WCF.Privacy.getOutboundCount() === 1, '' + ps.WCF.Privacy.getOutboundCount());
   ok('intercept logged', ps.WCF.Privacy.state.intercepts.length === 1);
 
-  for (const ed of ['lite', 'standard', 'pro']) {
+  for (const ed of ['lite', 'standard', 'pro', 'ultra']) {
     const html = fs.readFileSync(path.join(ROOT, `dist/wangcai-fapiao-batch-print-${ed}.html`), 'utf8');
     ok(`${ed} has CSP`, html.includes("connect-src 'none'"));
     ok(`${ed} has app marker`, html.includes('__WCF_APP_CODE_START__'));

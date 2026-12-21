@@ -3,7 +3,7 @@
   'use strict';
   var WCF = global.WCF || (global.WCF = {});
 
-  var PACK_VERSION = 1;
+  var PACK_VERSION = 2;
   var MAX_PACK_ENTRIES = 50;
   var MAX_PACK_BYTES = 60 * 1024 * 1024;
   var MAX_PACK_ENTRY_BYTES = 20 * 1024 * 1024;
@@ -25,10 +25,12 @@
 
   var packMap = null;
   var packVersion = null;
+  var packGzip = null;
   var worker = null;
   var workerPromise = null;
   var blobUrls = [];
   var pdfWorkerUrl = null;
+  var pdfLibPromise = null;
   var generation = 0;
 
   function u16(b, p) {
@@ -126,10 +128,12 @@
     }
     var version = u32(bytes, 4);
     var count = u32(bytes, 8);
-    if (version !== PACK_VERSION) throw new Error('OCR 资源包版本不支持: ' + version);
+    /* v1 为原始条目；v2 在每个条目前增加 1 字节 flags（bit0=gzip） */
+    if (version !== 1 && version !== PACK_VERSION) throw new Error('OCR 资源包版本不支持: ' + version);
     if (count > MAX_PACK_ENTRIES) throw new Error('OCR 资源包条目过多');
 
     var map = typeof Map === 'function' ? new Map() : Object.create(null);
+    var gzip = Object.create(null);
     var p = 12;
     for (var i = 0; i < count; i++) {
       var nameLen = u16(bytes, p);
@@ -138,14 +142,35 @@
       var name = decodeUtf8(bytes.subarray(p, p + nameLen));
       p += nameLen;
 
+      var flags = 0;
+      if (version >= 2) {
+        if (p >= bytes.length) throw new Error('OCR 资源包 flags 越界');
+        flags = bytes[p++];
+      }
       var dataLen = u32(bytes, p);
       p += 4;
       if (dataLen > MAX_PACK_ENTRY_BYTES) throw new Error('OCR 资源包单条目超过 20MB');
       if (p + dataLen > bytes.length) throw new Error('OCR 资源包数据越界');
       mapSet(map, name, bytes.subarray(p, p + dataLen));
+      if (flags & 1) gzip[name] = true;
       p += dataLen;
     }
-    return { version: String(version), map: map };
+    return { version: String(version), map: map, gzip: gzip };
+  }
+
+  async function gunzip(bytes) {
+    var DS = global.DecompressionStream || (typeof DecompressionStream !== 'undefined' ? DecompressionStream : null);
+    var BC = global.Blob || (typeof Blob !== 'undefined' ? Blob : null);
+    var RC = global.Response || (typeof Response !== 'undefined' ? Response : null);
+    if (!DS || !BC || !RC) throw new Error('OCR: 当前浏览器不支持资源包解压');
+    var stream = new BC([bytes]).stream().pipeThrough(new DS('gzip'));
+    return new Uint8Array(await new RC(stream).arrayBuffer());
+  }
+
+  async function entryBytes(name) {
+    var value = mapGet(packMap, name);
+    if (!value) return null;
+    return packGzip && packGzip[name] ? await gunzip(value) : value;
   }
 
   function getTesseract() {
@@ -185,13 +210,82 @@
     return url;
   }
 
-  function configurePdfWorker() {
+  async function configurePdfWorker() {
     var pdf = global.pdfjsLib;
     if (!pdf || !pdf.GlobalWorkerOptions || !packMap) return;
-    var src = mapGet(packMap, 'pdf.worker.min.js');
+    var src = await entryBytes('pdf.worker.min.js');
     if (!src) return;
     if (!pdfWorkerUrl) pdfWorkerUrl = makeBlobUrl(src, 'application/javascript');
     pdf.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  }
+
+  /* pdf.js 只在扫描 PDF OCR 时才需要：从本地资源包按需注入，不内联进 Ultra 主 HTML。 */
+  function ensurePdfJs() {
+    if (global.pdfjsLib) return Promise.resolve(true);
+    if (!packMap || typeof document === 'undefined') return Promise.resolve(false);
+    if (!pdfLibPromise) {
+      pdfLibPromise = (async function () {
+        var src = await entryBytes('pdf.min.js');
+        if (!src) return false;
+        var url = makeBlobUrl(src, 'application/javascript');
+        var loaded = await new Promise(function (resolve) {
+          var s = document.createElement('script');
+          s.src = url;
+          s.onload = function () { resolve(true); };
+          s.onerror = function () { resolve(false); };
+          var host = document.head || document.documentElement;
+          if (host && typeof host.appendChild === 'function') host.appendChild(s);
+          else resolve(false);
+        });
+        if (!loaded) return false;
+        await configurePdfWorker();
+        return !!global.pdfjsLib;
+      })();
+      pdfLibPromise.catch(function () { pdfLibPromise = null; });
+    }
+    return pdfLibPromise;
+  }
+
+  /* 无文本层 PDF：用本地 pdf.js 渲染前 N 页，再交给 Tesseract OCR。
+     pdf.js 的 getDocument 返回 loading task，必须取 .promise 才是 PDFDocument。 */
+  async function recognizePdf(bytes, maxPages) {
+    var data = await readBytes(bytes);
+    if (!(await ensurePdfJs())) return '';
+    var lib = global.pdfjsLib;
+    var task = lib.getDocument({ data: data.slice(0) });
+    var pdf = await task.promise;
+    var texts = [];
+    var total = Math.min(pdf.numPages || 1, Math.max(1, parseInt(maxPages, 10) || 2));
+    try {
+      for (var p = 1; p <= total; p++) {
+        var page = await pdf.getPage(p);
+        try {
+          var viewport = page.getViewport({ scale: 2 });
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.floor(viewport.width));
+          canvas.height = Math.max(1, Math.floor(viewport.height));
+          var ctx = canvas.getContext('2d');
+          if (!ctx) continue;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+          var blob = await new Promise(function (resolve) {
+            if (canvas.toBlob) canvas.toBlob(resolve, 'image/png');
+            else resolve(null);
+          });
+          if (blob) {
+            var png = new Uint8Array(await blob.arrayBuffer());
+            var text = await recognizeImageBytes(png, 'image/png');
+            if (text) texts.push(text);
+          }
+        } finally {
+          if (page && typeof page.cleanup === 'function') page.cleanup();
+        }
+      }
+    } finally {
+      if (pdf && typeof pdf.destroy === 'function') pdf.destroy();
+    }
+    return texts.join('\n');
   }
 
   async function ensureWorker() {
@@ -202,16 +296,16 @@
       var T = getTesseract();
       if (!T || typeof T.createWorker !== 'function') throw new Error('OCR: Tesseract.js 未加载');
       if (!packMap) throw new Error('OCR: 请先加载本地资源包');
-      configurePdfWorker();
+      await configurePdfWorker();
 
-      var workerSrc = mapGet(packMap, 'worker.min.js');
+      var workerSrc = await entryBytes('worker.min.js');
       if (!workerSrc) throw new Error('OCR: 资源包缺少 worker.min.js');
       var coreName = hasSimd() ?
         'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js';
-      var coreSrc = mapGet(packMap, coreName);
+      var coreSrc = await entryBytes(coreName);
       if (!coreSrc) throw new Error('OCR: 资源包缺少 ' + coreName);
-      var chi = mapGet(packMap, 'chi_sim.traineddata.gz');
-      var eng = mapGet(packMap, 'eng.traineddata.gz');
+      var chi = await entryBytes('chi_sim.traineddata.gz');
+      var eng = await entryBytes('eng.traineddata.gz');
       if (!chi || !eng) throw new Error('OCR: 资源包缺少中英语言数据');
 
       /* 把 core wrapper 直接拼在 worker 前面：Tesseract worker 见到全局 TesseractCore
@@ -266,8 +360,8 @@
     var parsed = parsePack(bytes);
     await dispose();
     packMap = parsed.map;
+    packGzip = parsed.gzip;
     packVersion = parsed.version;
-    configurePdfWorker();
     return { files: mapToObject(packMap), version: packVersion };
   }
 
@@ -328,15 +422,19 @@
     }
     blobUrls = [];
     pdfWorkerUrl = null;
+    pdfLibPromise = null;
     packMap = null;
+    packGzip = null;
     packVersion = null;
   }
 
   WCF.OCR = {
     loadPack: loadPack,
     isReady: isReady,
+    ensurePdfJs: ensurePdfJs,
     recognizeImageBytes: recognizeImageBytes,
     recognizeImages: recognizeImages,
+    recognizePdf: recognizePdf,
     dispose: dispose,
     PACK_VERSION: PACK_VERSION
   };

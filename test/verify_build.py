@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """构建产物门禁校验：对应 PRD §7.3 构建校验 + DEV_PLAN S4/S7 门禁。"""
-import os, re, sys, hashlib, struct
+import os, re, sys, hashlib, struct, gzip
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDITS = ['lite', 'standard', 'pro', 'ultra']
@@ -35,6 +35,7 @@ for ed in EDITS:
     ok(ed + ' no double-encoded UTF-8', b.count(dbl) == 0, 'double=%d' % b.count(dbl))
 
     # 1. 模板占位符全部替换（仅匹配 {var} / /*...*/ / <!--...--> 形式，排除运行时变量 global.__WCF_FEATURES__）
+    # __WCF_ALLOWED_EXTS__ 是运行时注入变量，不是模板占位符，故意不纳入此处检查
     leftover = re.findall(r'__WCF_(?:EDITION|VERSION|ACCEPT|CSS|JS|EXTRA_PANELS|MAXMB|MAXFILES)__|/\*__WCF_CSS__\*/|/\*__WCF_JS__\*/|<!--__WCF_EXTRA_PANELS__-->', s)
     ok(ed + ' no template placeholders', not leftover, str(leftover[:5]))
 
@@ -59,6 +60,9 @@ for ed in EDITS:
 
     # 5. 体积门禁
     ok(ed + ' size gate', len(b) <= LIMITS[ed], '%d > %d' % (len(b), LIMITS[ed]))
+    if ed == 'ultra':
+        # pdf.js 已移入 OCR 包按需注入，主 HTML 不应再背负 320KB 固定体积
+        ok('ultra pdf.js not inlined', len(b) < 800 * 1024, '%d >= %d' % (len(b), 800 * 1024))
 
     # 6. SHA-256 记录
     sha = hashlib.sha256(b).hexdigest()
@@ -88,21 +92,33 @@ if os.path.exists(pack_path):
     pb = open(pack_path, 'rb').read()
     ok('ocr pack magic', pb[:4] == b'WCFO', repr(pb[:4]))
     ver, count = struct.unpack('<II', pb[4:12])
-    ok('ocr pack version', ver == 1, str(ver))
-    pos, names = 12, []
+    ok('ocr pack version', ver == 2, str(ver))
+    pos, names, compressed = 12, [], []
     for _ in range(count):
         (nl,) = struct.unpack('<H', pb[pos:pos+2]); pos += 2
         name = pb[pos:pos+nl].decode('utf-8', 'replace'); pos += nl
+        flags = pb[pos]; pos += 1
         (dl,) = struct.unpack('<I', pb[pos:pos+4]); pos += 4
-        pos += dl
+        data = pb[pos:pos+dl]; pos += dl
+        if flags & 1:
+            try:
+                data = gzip.decompress(data)
+            except Exception as e:
+                ok('ocr pack gzip ' + name, False, str(e))
         names.append(name)
+        compressed.append(bool(flags & 1))
     required = {
         'worker.min.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js',
-        'chi_sim.traineddata.gz', 'eng.traineddata.gz', 'pdf.worker.min.js'
+        'chi_sim.traineddata.gz', 'eng.traineddata.gz', 'pdf.worker.min.js', 'pdf.min.js'
     }
     ok('ocr pack required entries', required.issubset(set(names)), str(sorted(required - set(names))))
+    flags_by_name = dict(zip(names, compressed))
+    ok('ocr pack compresses large JS', all(flags_by_name.get(n) for n in [
+        'worker.min.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js',
+        'pdf.worker.min.js', 'pdf.min.js']), str([(n, flags_by_name.get(n)) for n in sorted(flags_by_name)]))
     ok('ocr pack exact length', pos == len(pb), '%d != %d' % (pos, len(pb)))
     ok('ocr pack size gate', len(pb) <= 50*1024*1024, '%d > %d' % (len(pb), 50*1024*1024))
+    ok('ocr pack halved from raw', len(pb) < 8*1024*1024, '%d >= %d' % (len(pb), 8*1024*1024))
 else:
     ok('ocr pack exists', False, 'missing dist/wcf-ocr-pack.wcfpack')
 

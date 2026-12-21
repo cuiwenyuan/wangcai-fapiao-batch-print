@@ -67,6 +67,11 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('ultra ocr pack loaded', true);
         const outboundAfterPack = await page.locator('#wcf-outbound-count').textContent();
         ok('ultra outbound=0 after pack', outboundAfterPack.trim() === '0', outboundAfterPack);
+        const pdfReady = await page.evaluate(async () => {
+          await WCF.OCR.ensurePdfJs();
+          return !!window.pdfjsLib;
+        });
+        ok('ultra pdf.js injected from pack', pdfReady === true, String(pdfReady));
 
         const pngBase64 = await page.evaluate(() => {
           const canvas = document.createElement('canvas');
@@ -95,6 +100,34 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('ultra image OCR no error', !/OCR/.test(errText), errText);
         const listText = await page.locator('#file-list').textContent();
         ok('ultra image OCR record tagged', /OCR/.test(listText), listText);
+
+        // 扫描 PDF（无文本层）：用本地 pdf.js 渲染后 OCR，验证 getDocument().promise 路径
+        const pdfBase64 = await page.evaluate(async (b64) => {
+          const bin = atob(b64);
+          const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          const doc = await PDFLib.PDFDocument.create();
+          const img = await doc.embedPng(arr);
+          const pg = doc.addPage([img.width, img.height]);
+          pg.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+          const bytes = await doc.save();
+          let s = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) {
+            s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          }
+          return btoa(s);
+        }, pngBase64);
+        const scannedText = await page.evaluate(async (b64) => {
+          const bin = atob(b64);
+          const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          return await Promise.race([
+            WCF.OCR.recognizePdf(arr, 1),
+            new Promise(resolve => setTimeout(() => resolve('__TIMEOUT__'), 45000))
+          ]);
+        }, pdfBase64);
+        console.log('SCANNED PDF OCR TEXT:', JSON.stringify(scannedText));
+        ok('ultra scanned pdf OCR text', /123\.45/.test(scannedText), scannedText);
         const outboundAfterOcr = await page.locator('#wcf-outbound-count').textContent();
         ok('ultra outbound=0 after OCR', outboundAfterOcr.trim() === '0', outboundAfterOcr);
       }

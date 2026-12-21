@@ -9,6 +9,7 @@
   var previewUrl = null;
   var importQueue = Promise.resolve();
   var buildPromise = null;
+  var epoch = 0;          /* 清空后作废仍在进行的导入/拼版任务 */
 
   function $(id) { return document.getElementById(id); }
 
@@ -83,31 +84,36 @@
   }
 
   function onFiles(incoming) {
-    importQueue = importQueue.then(function () { return handleFiles(incoming); })
-      .catch(function (e) { addError('导入失败：' + ((e && e.message) || e)); });
+    var e = epoch;
+    importQueue = importQueue.then(function () { return handleFiles(incoming, e); })
+      .catch(function (err) { if (e === epoch) addError('导入失败：' + ((err && err.message) || err)); });
     return importQueue;
   }
 
-  async function handleFiles(incoming) {
+  async function handleFiles(incoming, e) {
+    if (e !== epoch) return;
     var added = [];
     for (var i = 0; i < incoming.length; i++) {
+      if (e !== epoch) return;
       var f = incoming[i];
       try {
         var buf = await f.arrayBuffer();
+        if (e !== epoch) return;
         var bytes = new Uint8Array(buf);
         var rec = { name: f.name, size: f.size, pageCount: 1 };
         var item = { uid: WCF.uid(), name: f.name, bytes: bytes, size: f.size, record: rec, file: f };
         files.push(item);
         added.push(item);
-      } catch (e) {
-        addError(f.name + '：读取失败 ' + e.message);
+      } catch (err) {
+        if (e === epoch) addError(f.name + '：读取失败 ' + err.message);
       }
     }
-    if (!added.length) return;
+    if (!added.length || e !== epoch) return;
     invalidateMerged();
     renderList();
     setStatus('正在识别 ' + added.length + ' 个文件…');
-    await extractFiles(added);
+    await extractFiles(added, e);
+    if (e !== epoch) return;
     recomputeDuplicates();
     renderList();
     setStatus(files.length + ' 个文件已就绪');
@@ -124,31 +130,10 @@
     return rec;
   }
 
-  /* Ultra：无文本层 PDF 用本地 pdf.js 渲染前两页，再交给本地 OCR */
-  async function ocrPdf(bytes) {
-    var lib = global.pdfjsLib;
-    if (!lib || !lib.GlobalWorkerOptions || !lib.GlobalWorkerOptions.workerSrc) return '';
-    var task = await lib.getDocument({ data: bytes });
-    var texts = [];
-    var total = Math.min(task.numPages || 1, 2);
-    for (var p = 1; p <= total; p++) {
-      var page = await task.getPage(p);
-      var viewport = page.getViewport({ scale: 2 });
-      var canvas = document.createElement('canvas');
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      var ctx = canvas.getContext('2d');
-      await page.render({ canvasContext: ctx, viewport: viewport }).promise;
-      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
-      if (blob) texts.push(await WCF.OCR.recognizeImageBytes(new Uint8Array(await blob.arrayBuffer()), 'image/png'));
-    }
-    if (task.destroy) task.destroy();
-    return texts.join('\n');
-  }
-
   /* 仅处理本批新增文件，避免每次导入都全量重跑识别/重复报错 */
-  async function extractFiles(list) {
+  async function extractFiles(list, e) {
     for (var i = 0; i < list.length; i++) {
+      if (e !== epoch) return;
       var f = list[i];
       var lower = (f.name || '').toLowerCase();
       if (/\.ofd$/.test(lower)) {
@@ -198,8 +183,8 @@
             var info = await WCF.PdfText.inspect(f.bytes);
             var pdfText = info.text;
             if (!pdfText && WCF.FEATURES.ocr && WCF.OCR && WCF.OCR.isReady()) {
-              try { pdfText = await ocrPdf(f.bytes); }
-              catch (e) { addError(f.name + '：扫描 PDF OCR 失败 ' + ((e && e.message) || e)); }
+              try { pdfText = await WCF.OCR.recognizePdf(f.bytes); }
+              catch (err) { addError(f.name + '：扫描 PDF OCR 失败 ' + ((err && err.message) || err)); }
             }
             if (pdfText) {
               var rec2 = WCF.Extract.parseText(pdfText);
@@ -293,8 +278,9 @@
         docs.push({ bytes: f.bytes, name: f.name, boxes: f.boxes });
       } else if (/\.(png|jpe?g|webp|heic)$/.test(lower) && WCF.FEATURES.formats && WCF.Formats && global.PDFLib) {
         try {
-          var imgPdf = await WCF.Formats.imagesToPdf([f.file || f]);
-          docs.push({ bytes: imgPdf, name: f.name });
+          /* 图片转 PDF 只做一次：预览/下载/打印复用同一份字节，避免重复解码与编码 */
+          if (!f.imgPdfBytes) f.imgPdfBytes = await WCF.Formats.imagesToPdf([f.file || f]);
+          docs.push({ bytes: f.imgPdfBytes, name: f.name });
         } catch (e) {
           addError(f.name + '：图片转 PDF 失败 ' + ((e && e.message) || e));
         }
@@ -325,21 +311,26 @@
   }
 
   async function doBuild() {
+    var e = epoch;
     if (!files.length) { setStatus('请先导入发票文件', true); return null; }
     var opts = collectOpts();
     await ensureBoxes();
+    if (e !== epoch) return null;
     setStatus('正在拼版…');
     var docs = await collectInputDocs();
+    if (e !== epoch) return null;
     if (!docs.length) {
       setStatus('没有可拼版的 PDF：OFD/XML 仅识别入账，请从税务系统另存 PDF 打印件后再拼版', true);
       return null;
     }
     try {
-      mergedBytes = await WCF.PdfEngine.merge(docs, opts);
+      var bytes = await WCF.PdfEngine.merge(docs, opts);
+      if (e !== epoch) return null;
+      mergedBytes = bytes;
       setStatus('拼版完成 · ' + WCF.fmtSize(mergedBytes.length));
       return mergedBytes;
-    } catch (e) {
-      setStatus('拼版失败：' + e.message, true);
+    } catch (err) {
+      if (e === epoch) setStatus('拼版失败：' + err.message, true);
       return null;
     }
   }
@@ -396,6 +387,7 @@
     });
     $('btn-reimburse') && $('btn-reimburse').addEventListener('click', async function () {
       if (!files.length) { setStatus('请先导入发票文件', true); return; }
+      var e = epoch;
       try {
         setStatus('正在生成报销单…');
         var key = $('reimburse-tpl') ? $('reimburse-tpl').value : 'expense';
@@ -403,11 +395,14 @@
         var pdf = await WCF.Reimburse.toPdf(data);
         await ensureBoxes();
         var docs = (await collectInputDocs()).concat([{ bytes: pdf, name: '报销单' }]);
-        mergedBytes = await WCF.PdfEngine.merge(docs, collectOpts());
+        if (e !== epoch) return;
+        var bytes = await WCF.PdfEngine.merge(docs, collectOpts());
+        if (e !== epoch) return;
+        mergedBytes = bytes;
         showPreview(mergedBytes);
         setStatus('报销单已生成 · ' + WCF.fmtSize(mergedBytes.length));
-      } catch (e) {
-        setStatus('生成报销单失败：' + e.message, true);
+      } catch (err) {
+        if (e === epoch) setStatus('生成报销单失败：' + err.message, true);
       }
     });
   }
@@ -448,6 +443,9 @@
       if (btn) removeFile(btn.getAttribute('data-uid'));
     });
     $('btn-clear').addEventListener('click', function () {
+      /* 作废进行中的导入/拼版：异步完成后不得把旧文件写回或覆盖新预览 */
+      epoch++;
+      importQueue = Promise.resolve();
       files = [];
       invalidateMerged();
       var errBox = $('error-list');

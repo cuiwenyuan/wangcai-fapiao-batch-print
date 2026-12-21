@@ -8,8 +8,9 @@ use warnings;
 # 若开启 use utf8，脚本内中文字面量会变成字符并与字节流混合，导致产物发生双重 UTF-8 编码（乱码）。
 use File::Basename qw(dirname);
 use Digest::SHA qw(sha256_hex);
+use IO::Compress::Gzip qw(gzip);
 my $ROOT = dirname(__FILE__);
-my $VER  = 'v1.0.2026.1219';
+my $VER  = 'v1.0.2026.1221';
 
 sub slurp {
     my ($p) = @_;
@@ -25,12 +26,11 @@ sub writef {
 my $shell = slurp('src/ui/shell.html');
 my $css   = slurp('src/ui/style.css');
 my $pdflib = slurp('.build/vendor/pdf-lib.min.js');
-my $pdfjs = slurp('.build/vendor/pdf.min.js');
 my $tesseract = slurp('.build/vendor/ocr/tesseract.min.js');
 
-# 文本提取改为纯 pdf-lib（core/pdftext.js），不再内联 pdf.js 与 worker：
-# 此前 Standard/Pro 各内联约 1.4MB 的 pdf.min.js + pdf.worker.min.js，仅用于 getTextContent，
-# 剔除后两档体积从 ~2.0MB 降到 ~0.6MB（>50%），同时免去 worker 启动/拷贝开销。
+# 文本提取改为纯 pdf-lib（core/pdftext.js），Standard/Pro 不再内联 pdf.js 与 worker。
+# Ultra 仅在扫描 PDF OCR 时才需要 pdf.js：pdf.min.js / pdf.worker.min.js 放入本地 OCR 包，
+# 由 src/p1/ocr.js 按需注入，主 HTML 不再为未使用的 OCR 路径付出 320KB 固定体积。
 
 # 各版本内联的模块与 feature flag
 # limits：版本限制（单文件 MB / 单批份数），按档注入 util.js 与界面提示
@@ -129,7 +129,7 @@ HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
                   p1/extract.js p1/dedup.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js p1/reimburse.js p1/ofd.js p1/ocr.js
                   core/app.js)],
-        libs => ['pdf-lib', 'pdfjs', 'tesseract'],
+        libs => ['pdf-lib', 'tesseract'],
         size_limit => 2 * 1024 * 1024,
     },
 );
@@ -141,11 +141,9 @@ for my $ed (qw(lite standard pro ultra)) {
         . 'window.__WCF_LIMITS__=' . json_limits($e->{limits}) . ';'
         . 'window.__WCF_ALLOWED_EXTS__=' . json_str($e->{accept}) . ';';
     my $safe_pdflib = $pdflib; $safe_pdflib =~ s{</script}{<\\/script}gi;
-    my $safe_pdfjs = $pdfjs; $safe_pdfjs =~ s{</script}{<\\/script}gi;
     my $safe_tesseract = $tesseract; $safe_tesseract =~ s{</script}{<\\/script}gi;
     my $lib_js = '';
     $lib_js .= $safe_pdflib . "\n" if grep { $_ eq 'pdf-lib' } @{$e->{libs}};
-    $lib_js .= $safe_pdfjs . "\n" if grep { $_ eq 'pdfjs' } @{$e->{libs}};
     $lib_js .= $safe_tesseract . "\n" if grep { $_ eq 'tesseract' } @{$e->{libs}};
     my $app_js = "/* __WCF_APP_CODE_START__ */\n" . $features_js . "\n";
     for my $m (@{$e->{js}}) { $app_js .= "/* ==== $m ==== */\n" . slurp("src/$m") . "\n"; }
@@ -179,6 +177,14 @@ push @lines, sprintf("%-10s %9d bytes  limit=%9d  %-4s  sha256=%s", 'ocr-pack', 
 push @lines, "";
 print "构建完成（$VER）：\n", join("\n", @lines), "\n";
 
+sub gz {
+    my ($data) = @_;
+    my $out;
+    # Time => 0 固定 gzip 头里的 mtime，保证同一源码反复构建得到同一 SHA-256
+    gzip(\$data => \$out, Level => 9, Time => 0) or die "OCR 资源压缩失败\n";
+    return $out;
+}
+
 sub write_ocr_pack {
     my @names = qw(manifest.json worker.min.js tesseract-core-simd-lstm.wasm.js tesseract-core-lstm.wasm.js chi_sim.traineddata.gz eng.traineddata.gz);
     my @entries;
@@ -186,17 +192,23 @@ sub write_ocr_pack {
         my $p = ".build/vendor/ocr/$n";
         next if $n eq 'manifest.json' && !-f "$ROOT/$p";
         die "缺少 OCR 资源：$p\n" unless -f "$ROOT/$p";
-        push @entries, [$n, slurp($p)];
+        my $data = slurp($p);
+        my $flag = ($n =~ /\.js$/) ? 1 : 0;  # traineddata.gz 本身已压缩，不重复 gzip
+        $data = gz($data) if $flag;
+        push @entries, [$n, $data, $flag];
     }
     for my $p (sort glob("$ROOT/.build/vendor/ocr/LICENSE*")) {
         my $n = $p; $n =~ s{.*/}{};
-        push @entries, [$n, slurp(".build/vendor/ocr/$n")];
+        push @entries, [$n, slurp(".build/vendor/ocr/$n"), 0];
     }
-    push @entries, ['pdf.worker.min.js', slurp('.build/vendor/pdf.worker.min.js')];
-    my $out = 'WCFO' . pack('VV', 1, scalar @entries);
+    # pdf.js 与 worker 只在扫描 PDF OCR 时按需要从包内注入，不内联进 Ultra HTML
+    for my $n ('pdf.worker.min.js', 'pdf.min.js') {
+        push @entries, [$n, gz(slurp(".build/vendor/$n")), 1];
+    }
+    my $out = 'WCFO' . pack('VV', 2, scalar @entries);
     for my $e (@entries) {
-        my ($n, $d) = @$e;
-        $out .= pack('v', length($n)) . $n . pack('V', length($d)) . $d;
+        my ($n, $d, $flag) = @$e;
+        $out .= pack('v', length($n)) . $n . pack('C', $flag || 0) . pack('V', length($d)) . $d;
     }
     writef('dist/wcf-ocr-pack.wcfpack', $out);
     return (-s "$ROOT/dist/wcf-ocr-pack.wcfpack", sha256_hex(slurp('dist/wcf-ocr-pack.wcfpack')));

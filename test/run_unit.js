@@ -2,6 +2,7 @@
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
+const zlib = require('zlib');
 
 const ROOT = path.resolve(__dirname, '..');
 const MODULES = [
@@ -30,14 +31,40 @@ class FakeDOMParser {
 }
 
 const ocrCalls = [];
+const pdfCalls = [];
+const canvasStub = {
+  width: 0, height: 0,
+  getContext: () => ({ fillStyle: '', fillRect() {}, drawImage() {} }),
+  toBlob(cb) { cb({ arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }); }
+};
 const sandbox = {
   console, TextDecoder, TextEncoder, DOMParser: FakeDOMParser, WebAssembly,
+  Response, DecompressionStream, Blob,
   URL: { createObjectURL: () => 'blob:wcf-test', revokeObjectURL: () => {} },
-  Blob: class { constructor(parts, opts) { this.parts = parts; this.type = opts && opts.type; } },
+  document: {
+    createElement: (tag) => tag === 'canvas' ? Object.assign({}, canvasStub) : { style: {} },
+    head: { appendChild() {} },
+    documentElement: { appendChild() {} }
+  },
+  pdfjsLib: {
+    GlobalWorkerOptions: {},
+    getDocument(opts) {
+      pdfCalls.push(opts);
+      return { promise: Promise.resolve({
+        numPages: 1,
+        getPage: async () => ({
+          getViewport: () => ({ width: 100, height: 100 }),
+          render: () => ({ promise: Promise.resolve() }),
+          cleanup() {}
+        }),
+        destroy() {}
+      }) };
+    }
+  },
   Tesseract: {
     createWorker: async (langs, oem, opts) => {
       ocrCalls.push({ langs, oem, opts });
-      return { recognize: async () => ({ data: { text: '' } }), terminate: async () => {} };
+      return { recognize: async () => ({ data: { text: 'OCR TEST' } }), terminate: async () => {} };
     }
   }
 };
@@ -342,18 +369,20 @@ function makeStoredZip(entries) {
   return new Uint8Array(Buffer.concat(chunks));
 }
 
-function makePack(entries) {
+function makePack(entries, version = 1) {
   const parts = [Buffer.from('WCFO')];
   const hd = Buffer.alloc(8);
-  hd.writeUInt32LE(1, 0);
+  hd.writeUInt32LE(version, 0);
   hd.writeUInt32LE(entries.length, 4);
   parts.push(hd);
-  for (const [name, content] of entries) {
+  for (const [name, content, flag] of entries) {
     const nb = Buffer.from(name, 'utf8');
     const db = Buffer.isBuffer(content) ? content : Buffer.from(String(content), 'utf8');
     const nl = Buffer.alloc(2); nl.writeUInt16LE(nb.length, 0);
     const dl = Buffer.alloc(4); dl.writeUInt32LE(db.length, 0);
-    parts.push(nl, nb, dl, db);
+    parts.push(nl, nb);
+    if (version >= 2) parts.push(Buffer.from([flag || 0]));
+    parts.push(dl, db);
   }
   return new Uint8Array(Buffer.concat(parts));
 }
@@ -385,6 +414,27 @@ function makePack(entries) {
   try { await WCF.OCR.loadPack(new Uint8Array([1, 2, 3, 4]).buffer); }
   catch (e) { badRejected = true; }
   ok('ocr bad pack rejected', badRejected);
+
+  // v2 资源包：JS 条目 gzip，pdf.js 按需注入；扫描 PDF OCR 走 getDocument().promise
+  const gz = (s) => zlib.gzipSync(Buffer.from(s, 'utf8'));
+  const v2pack = makePack([
+    ['worker.min.js', gz('worker'), 1],
+    ['tesseract-core-simd-lstm.wasm.js', gz('simd'), 1],
+    ['tesseract-core-lstm.wasm.js', gz('core'), 1],
+    ['chi_sim.traineddata.gz', Buffer.from('chi'), 0],
+    ['eng.traineddata.gz', Buffer.from('eng'), 0],
+    ['pdf.min.js', gz('// pdfjs'), 1],
+    ['pdf.worker.min.js', gz('// pdf.worker'), 1]
+  ], 2);
+  const loadedV2 = await WCF.OCR.loadPack(v2pack.buffer);
+  ok('ocr pack v2 version', loadedV2.version === '2', loadedV2.version);
+  ok('ocr pack v2 ready', WCF.OCR.isReady() === true);
+  const pdfBytes = new Uint8Array([9, 9, 9]);
+  const pdfText = await WCF.OCR.recognizePdf(pdfBytes, 2);
+  ok('pdf OCR uses loading task promise', pdfText === 'OCR TEST', pdfText);
+  ok('pdf OCR copies input bytes', pdfCalls.length === 1 && pdfCalls[0].data !== pdfBytes,
+    pdfCalls.length + ':' + (pdfCalls[0] && pdfCalls[0].data === pdfBytes));
+  ok('ocr worker uses decompressed core', /^blob:/.test(ocrCalls[0].opts.workerPath));
 
   console.log(out.join('\n'));
   console.log(`\nTOTAL pass=${pass} fail=${fail}`);

@@ -29,7 +29,7 @@ perl build.pl
 | `wangcai-fapiao-batch-print-pro.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、完整财务交付；OFD 走页面图像路线 |
 | `wangcai-fapiao-batch-print-ultra.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件/单批上限最高 |
 
-> 实际体积：Lite ≈ 0.59MB，Standard ≈ 0.62MB，Pro ≈ 0.62MB，Ultra 主 HTML ≈ 1.02MB + `wcf-ocr-pack.wcfpack` ≈ 12.25MiB（均低于门禁上限）。
+> 实际体积：Lite ≈ 0.59MB，Standard ≈ 0.62MB，Pro ≈ 0.62MB，Ultra 主 HTML ≈ 0.73MB + `wcf-ocr-pack.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
 
 ## 三档部署
 
@@ -60,7 +60,7 @@ py -3 test/verify_build.py                                          # 构建门�
 如需更新内联库版本，从 npm 下载 `pdf-lib` 的 UMD 文件到 `.build/vendor/`：
 - `pdf-lib@1.17.1` → `.build/vendor/pdf-lib.min.js`
 
-> 文本提取与内容框检测均由 `src/core/pdftext.js` / `src/core/pdfbox.js` 基于 pdf-lib 直接解析内容流与字体 ToUnicode CMap 完成，构建不再内联 pdf.js 与其 worker（`.build/vendor/pdf*.js` 不再被使用），Standard/Pro 体积因此从 ~2.0MB 降到 ~0.61MB。
+> 文本提取与内容框检测均由 `src/core/pdftext.js` / `src/core/pdfbox.js` 基于 pdf-lib 直接解析内容流与字体 ToUnicode CMap 完成，Standard/Pro 不再内联 pdf.js/worker（体积从 ~2.0MB 降到 ~0.61MB）。Ultra 仅在扫描 PDF OCR 时使用 pdf.js：`pdf.min.js` 与 `pdf.worker.min.js` 放在 OCR 资源包中按需注入，主 HTML 不再固定背负这部分体积。
 
 ## 源码结构
 
