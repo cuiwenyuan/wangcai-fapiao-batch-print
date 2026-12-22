@@ -56,10 +56,11 @@ for ed in EDITS:
     ext = [u for u in links if u.rstrip('/') != OFFICIAL_URL]
     ext += re.findall(r'url\(\s*["\']?https?://', s, re.I)
     ok(ed + ' no external resource URL', not ext, str(ext[:3]))
-    ok(ed + ' footer official link, contact & price',
+    ok(ed + ' footer info & top version',
        ('href="%s"' % OFFICIAL_URL) in s and 'target="_blank"' in s
        and '反馈建议微信：cuiwenyuan1024' in s
-       and ('（%s）' % EDITION_PRICES[ed]) in s)
+       and ('（%s）' % EDITION_PRICES[ed]) in s
+       and re.search(r'<span class="kicker">[^<]+ · v\d+(?:\.\d+)+</span>', s) is not None)
 
     # 4. 业务层无主动外发调用：只检查标记为应用代码段（排除内联的 pdf.js / pdf-lib）
     m = re.search(r'/\* __WCF_APP_CODE_START__ \*/(.*?)/\* __WCF_APP_CODE_END__ \*/', s, re.S)

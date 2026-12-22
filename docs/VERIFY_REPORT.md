@@ -46,10 +46,10 @@
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 627,624 B | 2,097,152 B | `e7787ffdc320869d` |
-| Standard | 675,848 B | 5,242,880 B | `bde04b56f93891a5` |
-| Pro | 675,710 B | 10,485,760 B | `f7c92077b092abc3` |
-| Ultra | 774,846 B | 2,097,152 B | `d05b6b3c5f6c5cef` |
+| Lite | 627,624 B | 2,097,152 B | `3b1c549bec39284d` |
+| Standard | 675,848 B | 5,242,880 B | `bd67f13c0d68ef71` |
+| Pro | 675,710 B | 10,485,760 B | `52b160d0b40bf203` |
+| Ultra | 774,846 B | 2,097,152 B | `3cc34472812b2d82` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
 > 本轮（2026-12-22）按 `v1.0.2026.1222` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.74MiB，连同资源包约 7.52MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
@@ -182,7 +182,7 @@
 | **Excel 注释仍写「财务三表」**（第三轮 bug 7） | 代码审查 | 修正为「财务四表」，与四表导出一致 |
 | **空列表时仍可点击下载/导出/打印**（第三轮 bug 8，用户截图反馈） | `app.js` + E2E | `syncActionButtons()` 随 `renderList()` 禁用所有依赖文件的按钮并加 title；CSV/Excel 增加空列表防御；E2E 新增 5 项断言 |
 
-| **四档 HTML 页脚缺少产品官网入口、反馈渠道与版本价格**（用户要求：官方链接文字仅保留「官方网站」且颜色不要过于鲜艳；补充反馈微信；页脚合并为单行；版本名后括号内标注个人与企业价格） | 用户需求 + 产物实测 | `shell.html` 页脚统一为单行：`… · __WCF_EDITION__（__WCF_PRICE__） · __WCF_VERSION__ · 单文件 / 零外发 / MIT · <a href="https://wangcai-fapiao-batch-print.cuiwenyuan.cn" target="_blank" rel="noopener noreferrer">官方网站</a> · 反馈建议微信：cuiwenyuan1024`（无 `<br>`）；`build.pl` 各档新增 `price` 并注入 `__WCF_PRICE__`（Lite 个人 ¥1 限时/企业 ¥99、Standard ¥29/¥199、Pro ¥49/¥299、Ultra 个人/企业咨询购买，与落地页定价一致）；`style.css` 页脚链接由高饱和微信绿改为低饱和灰 `var(--muted)`，悬停仅加下划线；CSP 不变（普通超链接不自动发起请求）；`verify_build.py` 外部 URL 白名单收敛到该官方链接，并校验每档页脚链接、`target="_blank"`、反馈微信与括号价格（84 项，含 `__WCF_PRICE__` 占位符残留检查）。四档重建、门禁 84/84、单测 168/168、集成 41/41、E2E 33/33 全通过 |
+| **四档 HTML 页脚缺少产品官网入口、反馈渠道与版本价格，版本号位置偏低**（用户要求：官方链接文字仅保留「官方网站」且颜色不要过于鲜艳；补充反馈微信；页脚合并为单行；版本名后括号内标注个人与企业价格；页脚版本号移至顶部版本标签处） | 用户需求 + 产物实测 | `shell.html` 顶部版本标签改为 `__WCF_EDITION__ · __WCF_VERSION__`（如 `Pro 完整版 · v1.0.2026.1222`），页脚移除版本号并统一为单行：`… · __WCF_EDITION__（__WCF_PRICE__） · 单文件 / 零外发 / MIT · <a href="https://wangcai-fapiao-batch-print.cuiwenyuan.cn" target="_blank" rel="noopener noreferrer">官方网站</a> · 反馈建议微信：cuiwenyuan1024`（无 `<br>`）；`build.pl` 各档新增 `price` 并注入 `__WCF_PRICE__`（Lite 个人 ¥1 限时/企业 ¥99、Standard ¥29/¥199、Pro ¥49/¥299、Ultra 个人/企业咨询购买，与落地页定价一致）；`style.css` 页脚链接由高饱和微信绿改为低饱和灰 `var(--muted)`，悬停仅加下划线；CSP 不变（普通超链接不自动发起请求）；`verify_build.py` 外部 URL 白名单收敛到该官方链接，并校验每档页脚链接、`target="_blank"`、反馈微信、括号价格与顶部版本标签（84 项，含 `__WCF_PRICE__` 占位符残留检查）。四档重建、门禁 84/84、单测 168/168、集成 41/41、E2E 33/33 全通过 |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 
