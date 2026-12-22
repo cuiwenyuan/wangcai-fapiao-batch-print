@@ -17,16 +17,26 @@ sub slurp {
     open my $fh, '<:raw', "$ROOT/$p" or die "无法读取 $p: $!";
     local $/; my $s = <$fh>; close $fh; return $s;
 }
+
+# 仅用于文本文件（源码/JS/CSS/JSON/许可证）：Windows 检出（core.autocrlf=true）会把文本换成 CRLF，
+# 直接内联会让体积和 SHA-256 随工作区换行变化。统一归一化为 LF，保证主/私有工作区与跨平台产物一致。
+# 二进制资源（如 traineddata.gz）必须走 slurp() 原样读取，绝不能替换其中的 0D 0A 字节。
+sub slurp_lf {
+    my ($p) = @_;
+    my $s = slurp($p);
+    $s =~ s/\r\n/\n/g;
+    return $s;
+}
 sub writef {
     my ($p, $s) = @_;
     open my $fh, '>:raw', "$ROOT/$p" or die "无法写入 $p: $!";
     print $fh $s; close $fh;
 }
 
-my $shell = slurp('src/ui/shell.html');
-my $css   = slurp('src/ui/style.css');
-my $pdflib = slurp('.build/vendor/pdf-lib.min.js');
-my $tesseract = slurp('.build/vendor/ocr/tesseract.min.js');
+my $shell = slurp_lf('src/ui/shell.html');
+my $css   = slurp_lf('src/ui/style.css');
+my $pdflib = slurp_lf('.build/vendor/pdf-lib.min.js');
+my $tesseract = slurp_lf('.build/vendor/ocr/tesseract.min.js');
 
 # 文本提取改为纯 pdf-lib（core/pdftext.js），Standard/Pro 不再内联 pdf.js 与 worker。
 # Ultra 仅在扫描 PDF OCR 时才需要 pdf.js：pdf.min.js / pdf.worker.min.js 放入本地 OCR 包，
@@ -146,7 +156,7 @@ for my $ed (qw(lite standard pro ultra)) {
     $lib_js .= $safe_pdflib . "\n" if grep { $_ eq 'pdf-lib' } @{$e->{libs}};
     $lib_js .= $safe_tesseract . "\n" if grep { $_ eq 'tesseract' } @{$e->{libs}};
     my $app_js = "/* __WCF_APP_CODE_START__ */\n" . $features_js . "\n";
-    for my $m (@{$e->{js}}) { $app_js .= "/* ==== $m ==== */\n" . slurp("src/$m") . "\n"; }
+    for my $m (@{$e->{js}}) { $app_js .= "/* ==== $m ==== */\n" . slurp_lf("src/$m") . "\n"; }
     $app_js .= "/* __WCF_APP_CODE_END__ */\n";
 
     my $ed_shell = $shell;
@@ -202,18 +212,18 @@ sub write_ocr_pack {
         my $p = ".build/vendor/ocr/$n";
         next if $n eq 'manifest.json' && !-f "$ROOT/$p";
         die "缺少 OCR 资源：$p\n" unless -f "$ROOT/$p";
-        my $data = slurp($p);
+        my $data = ($n =~ /\.gz$/) ? slurp($p) : slurp_lf($p);
         my $flag = ($n =~ /\.js$/) ? 1 : 0;  # traineddata.gz 本身已压缩，不重复 gzip
         $data = gz($data) if $flag;
         push @entries, [$n, $data, $flag];
     }
     for my $p (sort glob("$ROOT/.build/vendor/ocr/LICENSE*")) {
         my $n = $p; $n =~ s{.*/}{};
-        push @entries, [$n, slurp(".build/vendor/ocr/$n"), 0];
+        push @entries, [$n, slurp_lf(".build/vendor/ocr/$n"), 0];
     }
     # pdf.js 与 worker 只在扫描 PDF OCR 时按需要从包内注入，不内联进 Ultra HTML
     for my $n ('pdf.worker.min.js', 'pdf.min.js') {
-        push @entries, [$n, gz(slurp(".build/vendor/$n")), 1];
+        push @entries, [$n, gz(slurp_lf(".build/vendor/$n")), 1];
     }
     my $out = 'WCFO' . pack('VV', 2, scalar @entries);
     for my $e (@entries) {
