@@ -151,7 +151,9 @@
       if (f.record && f.record.source === 'ocr') pills += '<span class="pill cat">OCR</span>';
       if (f.record && f.record.imageOnly) pills += '<span class="pill cat" title="该版本无 OCR，图片仅转 PDF 拼版，未校验票面内容">图片·未校验</span>';
       var cat = WCF.Extract && WCF.Extract.categoryOf ? WCF.Extract.categoryOf(f.record) : null;
-      if (!(f.record && f.record.imageOnly) && !hideFields && cat && cat !== '交通-铁路' && cat !== '交通-打车')
+      /* 只有评估确认为发票才展示分类；识别中/未确认/疑似项不展示「其他」这类猜测分类 */
+      if (!(f.record && f.record.imageOnly) && !hideFields && assess0 && assess0.status === 'invoice'
+          && cat && cat !== '交通-铁路' && cat !== '交通-打车')
         pills += '<span class="pill cat">' + WCF.escapeHtml(cat) + '</span>';
       if (f.flag && f.flag.duplicate) pills += '<span class="pill dup">重复</span>';
       if (f.suspect) pills += '<span class="pill suspect">疑似非发票</span>';
@@ -329,7 +331,11 @@
               var imgText = await WCF.OCR.recognizeImageBytes(f.bytes, mime);
               f.text = imgText;
               f.record = await recordFromOcrText(imgText, f, 1);
-            } catch (e) { addError(f.name + '：图片 OCR 失败 ' + ((e && e.message) || e)); }
+            } catch (e) {
+              addError(f.name + '：图片 OCR 失败 ' + ((e && e.message) || e));
+              /* OCR 失败仍保留文件可拼版；标记 ocr 来源，评估时按无有效文字判疑似（可自动排除） */
+              f.record = { name: f.name, size: f.size, pageCount: 1, source: 'ocr', ocrFailed: true };
+            }
           }
         } else {
           /* Standard/Pro 无 OCR：图片只按原图转 PDF 拼版，不检测票面内容，保留并标注未校验 */

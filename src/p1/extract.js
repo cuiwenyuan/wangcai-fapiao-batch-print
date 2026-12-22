@@ -417,9 +417,18 @@
     var s = stripCjkSpaces(String(text || ''));
     var base = String(name || '');
     var reasons = [];
+    var weak = [];
+    if (/发票|电子客票|行程单|invoice|fapiao/i.test(base)) weak.push('文件名含票据字样');
+    if (/\d{20}/.test(base) || /_\d{8}_/.test(base)) weak.push('文件名含票号模式');
     if (s.trim().length < 8) {
+      /* OCR 图片/扫描件基本没识别出文字：明显不是可入账发票，直接判疑似；
+         普通 PDF 无文本层无法判断，仍保留为 unknown。文件名带票据弱线索时不误杀 */
+      if (rec.source === 'ocr' && !weak.length) {
+        return { status: 'suspect', isInvoice: false, confidence: 0,
+          reasons: ['OCR 未识别到有效文字'], weak: [] };
+      }
       return { status: 'unknown', isInvoice: null, confidence: 0,
-        reasons: ['无可识别文本'], weak: [] };
+        reasons: ['无可识别文本'], weak: weak };
     }
     var inText = function (v) { return v != null && s.indexOf(String(v)) >= 0; };
     var strong = [];
@@ -433,17 +442,18 @@
     if (!isIdNumber && /[0-9A-HJ-NPQRTUWXY]{18}/.test(s)) reasons.push('统一社会信用代码');
     if (rec.source === 'xml' || rec.source === 'ofd') { reasons.push('结构化票据'); strong.push('结构化票据'); }
 
-    var weak = [];
-    if (/发票|电子客票|行程单|invoice|fapiao/i.test(base)) weak.push('文件名含票据字样');
-    if (/\d{20}/.test(base) || /_\d{8}_/.test(base)) weak.push('文件名含票号模式');
-
     var n = reasons.length;
     var status, isInvoice, confidence;
-    if (rec.source === 'ocr' && !strong.length && !weak.length) {
-      /* 图片/扫描件 OCR：只识别出信用代码、日期或普通文字（无发票标题/号码/金额）时，
-         不能仅凭泛化特征当作发票，也不保留猜测的项目/分类，直接判为疑似非发票 */
+    /* OCR 来源的核心票面证据：号码/代码/带标签合计金额，或标题+金额；
+       只有「发票」字样（菜单/截图/说明文档常见）不算发票 */
+    var ocrCore = strong.indexOf('发票号码') >= 0 || strong.indexOf('发票代码') >= 0
+      || strong.indexOf('合计金额') >= 0 || strong.indexOf('结构化票据') >= 0
+      || (strong.indexOf('票据标题') >= 0 && rec.amount != null);
+    if (rec.source === 'ocr' && !ocrCore && !weak.length) {
+      /* 图片/扫描件 OCR 未识别出发票号码/金额等核心票面特征，
+         即使出现「发票」字样、信用代码或公司名，也判为疑似非发票 */
       status = 'suspect'; isInvoice = false; confidence = 0;
-      reasons.push('OCR 未识别到发票标题/号码/金额');
+      reasons.push('OCR 未识别到发票号码/金额等核心特征');
     } else if (n >= 2) {
       status = 'invoice'; isInvoice = true;
       confidence = n >= 4 ? 95 : (n === 3 ? 85 : 70);

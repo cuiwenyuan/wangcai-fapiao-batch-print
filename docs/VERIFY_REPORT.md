@@ -7,15 +7,15 @@
 
 | 验证项 | 方法 | 结果 | 对应阶段/需求 |
 | --- | --- | --- | --- |
-| 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **176/176 通过** | S3 · FR-02/06/07/11/12 |
+| 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **178/178 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **41/41 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
 | 构建产物门禁 | Python `test/verify_build.py` | **120/120 通过** | S4/S7 · NFR 隐私/体积/兼容 |
-| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码）自动排除、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、文件夹选择前的 Upload 确认说明弹层、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载 | **71/71 通过** | S4/S7 · Ultra OCR/隐私/交互 |
+| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、文件夹选择前的 Upload 确认说明弹层、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载 | **72/72 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
 
-### 1.1 单元测试覆盖点（176 项）
+### 1.1 单元测试覆盖点（178 项）
 - 布局：单元格数量、A4/A5 尺寸、4 合 1 默认 0.90 缩放、非 4 联 0.95 缩放、边界不越界、横竖版、等比缩放居中。
 - 自动裁边 / 动态填充：内容框等比填满单元格的受限制方向且不溢出、相对整页缩放明显放大、居中对齐、整页退化路径、`worthCropping` 阈值判断。
 - 三种填充方式 `fitMode`：cover 系数大于 contain 且不溢出、shrink 系数不大于 contain 且永不放大、小内容框 contain 会放大、默认 contain。
@@ -30,7 +30,7 @@
 - 航空运输电子客票行程单：识别 `isFlight`、`passenger`、`flight`、`route`、`fare`、`fuelFee`、`civilFund`、`tax`；无价税合计时按票价+燃油费+民航基金+税额回退汇总。
 - 报销单交通费口径扩展为铁路/打车/飞机/加油/通行费/货运；本地真实加油票与机票电子普票复验字段与分类正确，真实票未入库。
 - Ultra OFD/OCR：合成 stored-ZIP OFD 提取 `<TextCode>` 并复用金额解析（¥123.45）；`WCF.OCR` 资源包解析、版本/就绪状态、坏包拒绝、Worker 内嵌 core、`cacheMethod:'none'` 与识别参数均已覆盖。
-- 发票特征评估补充（3 项）：OCR 来源仅识别出营业执照类文本（统一社会信用代码/名称/日期，无发票标题/号码/金额）判 `suspect`；OCR 来源合法发票（标题+号码+价税合计）仍判 `invoice`；带弱文件名线索（含「发票」）但无强特征仍为 `unknown` 不误杀。
+- 发票特征评估补充（5 项）：OCR 来源仅识别出营业执照类文本（统一社会信用代码/名称/日期，无发票标题/号码/金额）判 `suspect`；OCR 来源合法发票（标题+号码+价税合计）仍判 `invoice`；带弱文件名线索（含「发票」）但无强特征仍为 `unknown` 不误杀；OCR 仅识别出「发票管理 菜单」等标题词无号码/金额判 `suspect`；OCR 空/极短文本（tiny 图标）判 `suspect`。
 - 第三轮回归（5 项）：公交/货运文本不误判打车、航空行程单不被「交通运输服务」行业词误挡、XML 公交不误判打车、异常负边距/间隙时布局单元格夹到正数不产生 NaN。
 
 ### 1.2 集成测试覆盖点（41 项）
@@ -48,10 +48,10 @@
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 650,853 B | 2,097,152 B | `f6612c043098a448` |
-| Standard | 700,648 B | 5,242,880 B | `eb5747115ecb3e9a` |
-| Pro | 700,517 B | 10,485,760 B | `bb12670675359bf8` |
-| Ultra | 799,686 B | 2,097,152 B | `92b73781f6a80b46` |
+| Lite | 651,296 B | 2,097,152 B | `385920176ddbe114` |
+| Standard | 701,883 B | 5,242,880 B | `4fecc3e7355c130c` |
+| Pro | 701,752 B | 10,485,760 B | `5842a5081fbd1e09` |
+| Ultra | 800,921 B | 2,097,152 B | `3f10dd43d8aaadbb` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
 > 本轮（2026-12-22）按 `v1.0.2026.1222` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.76MiB，连同资源包约 7.55MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
@@ -194,6 +194,7 @@
 
 | **文件列表最大高度偏低、内部滚动条不明显**（用户截图反馈：希望列表更高，翻页时直接看到；小滚动条出现时更醒目） | 用户截图 + `style.css` 审查：`.file-list` 上限 `min(56vh,520px)`，窄屏 `260px`；默认细灰滚动条在长列表中不显眼 | `style.css`：`.file-list` 最大高度提升到 `min(80vh,800px)`（≤900px 单栏 `min(64vh,480px)`），保留内部滚动兜底但可展示更多行、减少内部滚动需求；新增 `scrollbar-color:var(--brand) var(--brand-soft)` 与 12px 宽 `::-webkit-scrollbar` 绿色滑块/浅绿轨道（悬停加深）让滚动条出现时醒目。`verify_build.py` 每档新增列表高度与滚动条样式断言（104→108 项）；E2E 在 Pro 注入 80 行模拟长列表，实测列表高度 >520px 且达到视口 78% 以上、仍可内部滚动，且计算样式 `scrollbar-color` 为微信绿 `rgb(7, 193, 96)`（60→62 项）。四档重建、门禁 108/108、单测 173/173、集成 41/41、E2E 62/62 全通过 |
 
+| **Ultra OCR 批量导入界面组件截图仍残留「其他」分类、未被自动排除**（用户截图反馈：勾选自动排除后 menu_c.png 等大量图标仍在清单） | 用户截图 + 代码审查：① `assess()` 开头 `s.trim().length < 8` 直接返回 `unknown`，小图标/空文本 OCR 无法判疑似；② 界面截图含「发票管理」等词时命中「票据标题」强特征但无号码/金额，仍落 `unknown`；③ OCR 串行进行中首次渲染时 `categoryOf(null)` 回退为「其他」，未完成识别的行就显示猜测分类；④ 图片 OCR 抛错时未保留 `source='ocr'`，同样绕过规则并显示「其他」 | ① `extract.js`：OCR 来源空/极短文本且无弱文件名时直接 `suspect`；OCR 须有核心票面证据（发票号码/代码、带标签合计金额、结构化票据，或标题+金额）才可继续判定，仅「发票」字样/信用代码/公司名不再保留；弱文件名线索仍不误杀。② `app.js`：仅评估确认为 `invoice` 的行才显示分类 pill（识别中/未确认/疑似不显示「其他」）；图片 OCR 异常时写入 `source:'ocr'` 记录仍可参与疑似判定。③ 单测新增 2 项（176→178，OCR 仅标题词截图、OCR 极短/空文本）；E2E 新增 Ultra 含「发票管理」字样界面截图自动排除断言（71→72），并用探针复验 4 张组件图 100% 自动排除。四档重建、门禁 120/120、单测 178/178、集成 41/41、E2E 72/72 全通过 |
 | **选择文件夹时浏览器弹「Upload N files to this site?」易误解；Ultra 自动排除仍有非发票图片保留并显示项目/分类；清单文件无法点击预览**（用户截图反馈） | 用户截图 + 代码审查：① `webkitdirectory` 选文件夹必触发浏览器安全确认，页面无前置说明；② `assess()` 对 OCR 来源仅凭统一社会信用代码等泛化特征给出 `unknown`，勾选自动排除也不移除，并仍把猜测的项目/分类显示在列表与悬停里；③ 列表行只能删除，图片/PDF 要点开外部软件查看 | ① 首次点击「选择文件夹」先弹页内说明（`#folder-guide`，会话记忆 `wcf.folderGuideSeen`），说明浏览器随后会询问 Upload、文件只在本机处理不会上传，确认后才打开选择器；② `extract.js` `assess()` 区分强特征（发票标题/号码/代码/合计金额/结构化票据）：OCR 来源（图片、扫描 PDF）无任一强特征且无弱文件名时直接判 `suspect`，自动排除即可过滤；`app.js` 对疑似非发票与 OCR 未确认项隐藏猜测的项目/分类 pill，悬停改为「疑似非发票/未确认」提示；③ `shell.html`/`style.css`/`app.js` 新增 `#lightbox` 遮罩弹层：点击行图片走 blob img、PDF 走 blob iframe（浏览器内置查看器）、HEIC 给出转 PDF 提示，支持关闭按钮、遮罩点击与 Esc，关闭释放 URL；不影响行内删除按钮。`verify_build.py` 每档新增 2 项（112→120），单测新增 3 项评估用例（173→176），E2E 新增文件夹说明弹层、图片/PDF 点击预览与关闭、疑似项隐藏猜测分类（64→71）。四档重建、门禁 120/120、单测 176/176、集成 41/41、E2E 71/71 全通过 |
 | **长文件名折成多行、整行不齐，悬停信息缺少全名**（用户截图反馈） | 用户截图 + 代码审查：`renderList()` 直接内联文件名，长中文名折 2~3 行；行 `title` 只有项目名称/税收分类/报销类别 | `app.js` 行结构改为 `.file-main` 包裹 `.file-name` 与标签，`row.title` 首行新增 `文件名：<全名>`；`style.css` `.file-row .file-name` 单行省略（`min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`），标签与右侧体积/金额 `flex:none;white-space:nowrap` 不换行。`verify_build.py` 每档新增缩略与 tooltip 断言（108→112 项）；E2E 用 45 字长文件名实测 `.file-name` 计算样式为 `ellipsis/nowrap` 且 `scrollWidth > clientWidth`，`row.title` 首行含完整文件名（62→64 项）。四档重建、门禁 112/112、单测 173/173、集成 41/41、E2E 64/64 全通过 |
 | **Win7 / WinXP 用户反馈无法使用，旧浏览器打开无提示**（用户反馈 + 兼容性审查 + 要求页面提示） | 代码审查：应用主脚本为 ES2017（`async/await`/`padStart`）+ CSS Grid，Ultra 另需 `DecompressionStream` 与 OCR 包内 pdf.js 3.11（`structuredClone`/`.at()`/`replaceAll`）；WinXP 最高 Chrome 49 / Firefox 52 ESR 无法解析主脚本 | README 新增「运行环境与浏览器兼容性」支持矩阵（Chrome/Edge 98+、Firefox 113+、Safari 16.4+；Win7/8.1 受限支持 Chrome/Edge 109、Firefox 115 ESR；WinXP 与 IE/兼容模式明确不支持）；`shell.html` 在主脚本前新增纯 ES5 独立探测脚本与页顶 `#compat-warning` 横幅：基础能力不足（async/Promise/TextDecoder/padStart/CSS Grid）提示无法运行并给出可用浏览器，仅高级能力不足（`DecompressionStream`/`structuredClone`/`.at`/`replaceAll`）提示基础功能可用但 Ultra OCR/OFD 等不受支持；现代浏览器保持隐藏。门禁新增每档探测脚本断言（84→88 项）；浏览器模拟实测（禁用 `DecompressionStream` → 软提示；禁用 `padStart`/`TextDecoder` → 无法运行提示；现代 Edge → 隐藏）。四档重建、门禁 88/88、单测 168/168、集成 41/41、E2E 33/33 全通过 |
@@ -204,7 +205,7 @@
 
 | 验证项 | 状态 | 说明 |
 | --- | --- | --- |
-| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，71/71 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤与非 OCR 图片保留、长文件名缩略与悬停全名、长文件列表高度与醒目滚动条、点击图片/PDF 行弹层预览与 Esc 关闭、选择文件夹前 Upload 说明弹层、报销单结果条与仅报销单下载；外发计数全程保持 0。 |
+| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，72/72 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、含「发票」字样界面截图 OCR 自动排除、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤与非 OCR 图片保留、长文件名缩略与悬停全名、长文件列表高度与醒目滚动条、点击图片/PDF 行弹层预览与 Esc 关闭、选择文件夹前 Upload 说明弹层、报销单结果条与仅报销单下载；外发计数全程保持 0。 |
 | 真实 100/300 张拼版性能测试 | **未执行** | 需在真实浏览器中运行 W1~W16 S5 阶段计时；性能基准机与测试集已在 DEV_PLAN §5 定义。本次仅用 100 条 UI 行验证了布局稳定性，未测拼版耗时。 |
 | 「所有发票都能识别」的全量验证 | **未执行/不适用** | 不联网验真；Ultra 已具备本地 OCR/OFD 字段识别，但仍需代表性样本集才能承诺覆盖。当前能力边界是「可提取文本层的 PDF + 常见数电票 XML + Ultra 的本地 OCR/OFD 字段识别」 |
 | Ultra 真实资源包上传与 OCR 初始化 E2E | **已执行，通过** | IDE 内置浏览器仍禁止 `file://` 且 CDP 禁止 `DOM.setFileInputFiles`；改为本地安装 playwright-core 并驱动系统 Edge，已真实上传 7.12MB `.wcfpack`，图片与扫描 PDF 均 OCR 输出 `INVOICE 123.45`，列表出现 OCR 标记，无 OCR 错误、无外发。 |
@@ -227,7 +228,7 @@
 ```bash
 perl build.pl                                                       # 构建
 py -3 test/verify_build.py                                          # 门禁校验（120 项）
-.build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（176 项）
+.build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（178 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（41 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）
 ```

@@ -415,6 +415,28 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('ultra auto filter reports excluded name',
           /已自动排除 1 个疑似非发票文件/.test(autoMsg) && /meeting-minutes\.png/.test(autoMsg), autoMsg);
 
+        // 含「发票」字样的界面截图（无发票号码/金额）：OCR 虽识别出标题词，仍判疑似并自动排除
+        const uiShotB64 = await page.evaluate(() => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 720; canvas.height = 220;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#000000'; ctx.font = 'bold 40px "Microsoft YaHei", sans-serif';
+          ctx.fillText('发票管理 打印助手 菜单', 30, 90);
+          ctx.font = '30px "Microsoft YaHei", sans-serif';
+          ctx.fillText('文件 编辑 查看 帮助', 30, 160);
+          return canvas.toDataURL('image/png').split(',')[1];
+        });
+        const uiShot = path.join(ROOT, '.build/menu-e2e.png');
+        fs.writeFileSync(uiShot, Buffer.from(uiShotB64, 'base64'));
+        const countBeforeUi = await page.locator('#file-count').textContent();
+        await page.setInputFiles('#file-input', uiShot);
+        await page.waitForFunction(() => /menu-e2e\.png/.test(document.getElementById('error-list').textContent), null, { timeout: 45000 });
+        const countAfterUi = await page.locator('#file-count').textContent();
+        const autoMsgUi = await page.locator('#error-list').textContent();
+        ok('ultra OCR title-only screenshot auto excluded',
+          countAfterUi === countBeforeUi && /已自动排除 1 个疑似非发票文件：menu-e2e\.png/.test(autoMsgUi), autoMsgUi);
+
         const outboundAfterOcr = await page.locator('#wcf-outbound-count').textContent();
         ok('ultra outbound=0 after OCR', outboundAfterOcr.trim() === '0', outboundAfterOcr);
       }
