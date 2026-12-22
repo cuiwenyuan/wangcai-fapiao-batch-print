@@ -10,7 +10,7 @@ use File::Basename qw(dirname);
 use Digest::SHA qw(sha256_hex);
 use IO::Compress::Gzip qw(gzip);
 my $ROOT = dirname(__FILE__);
-my $VER  = 'v1.0.2026.1222';
+my $VER  = 'v1.0.2026.1223';
 
 sub slurp {
     my ($p) = @_;

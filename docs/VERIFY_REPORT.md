@@ -1,6 +1,6 @@
 # 旺财发票打印助手 · 验证与验收报告
 
-> 版本：**v1.0.2026.1222** ｜ 日期：2026-12-22 ｜ 对应 DEV_PLAN §4 阶段 S3~S7  
+> 版本：**v1.0.2026.1223** ｜ 日期：2026-12-23 ｜ 对应 DEV_PLAN §4 阶段 S3~S7  
 > 追踪基线：PRD v0.1 ｜ 构建产物：`dist/wangcai-fapiao-batch-print-{lite,standard,pro,ultra}.html` + Ultra 本地资源包 `dist/wcf-ocr-pack.wcfpack`
 
 ## 1. 已执行验证与结果
@@ -48,13 +48,13 @@
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 658,655 B | 2,097,152 B | `519dd2f6562a191c` |
-| Standard | 709,239 B | 5,242,880 B | `9588746312b9c0a9` |
-| Pro | 709,108 B | 10,485,760 B | `465bc98a01fb7f85` |
-| Ultra | 809,912 B | 2,097,152 B | `edde59a29a9e4a88` |
+| Lite | 658,655 B | 2,097,152 B | `df4f8938d8c6ebef` |
+| Standard | 709,239 B | 5,242,880 B | `40c5797466e5bc81` |
+| Pro | 709,108 B | 10,485,760 B | `4a89bcd4b27b624a` |
+| Ultra | 809,912 B | 2,097,152 B | `4f06684ba6985147` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
-> 本轮（2026-12-22）按 `v1.0.2026.1222` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.77MiB，连同资源包约 7.56MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
+> 本轮（2026-12-23）按 `v1.0.2026.1223` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.77MiB，连同资源包约 7.56MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
 
 > 注：页面 VI 已按微信小程序 / WeUI 官方视觉语言调整（微信绿 `#07C160`、灰底 `#EDEDED`、系统字体栈、圆角卡片、细分割线），样式位于 `src/ui/style.css`，四档均已重新构建。
 
@@ -129,7 +129,7 @@
 | **「自动裁边」与「放大/缩小填满」耦合在一个开关**（用户设计意见） | 需求反馈 | 拆为两个独立控制：自动裁边开关（去空白）+ 填充方式下拉（`contain`/`cover`/`shrink`）；`crop.js` placement 增加 fitMode 三模式、均不裁切内容，`app.js`/`pdfengine.js`/`shell.html` 同步 |
 | **导入多文件后拼版设置/按钮被推到下方**（用户反馈） | 用户截图 + IDE 内置浏览器实测 | 原单列纵向堆叠，导入区把设置区往下挤。改为桌面两栏布局（`src/ui/style.css`：左导入 / 右设置+预览，≤900px 回退单列，文件列表限高内部滚动）。实测注入 100 个文件后左栏高度 265→767px，而「生成预览」按钮 y 坐标 666.7px 完全不变（位移 0px） |
 | **顶部绿色底色与主按钮撞色、过于突兀**（用户反馈） | 用户反馈 + 浏览器截图 | 顶部由整片微信绿渐变换为浅色卡片（`src/ui/style.css` header），绿色仅保留在顶部 3px 细线、kicker 标签、外发计数等强调处，主按钮成为主要绿色焦点，不再撞色 |
-| **版本号需带日期**（用户要求） | 需求反馈 | `build.pl` 的 `$VER` 由 `v1.0` 改为 `.yyyy.mmdd` 形式（当前 `v1.0.2026.1222`），四档 title/kicker/footer 与 README / landing / 验收报告同步 |
+| **版本号需带日期**（用户要求） | 需求反馈 | `build.pl` 的 `$VER` 由 `v1.0` 改为 `.yyyy.mmdd` 形式（当前 `v1.0.2026.1223`），四档 title/kicker/footer 与 README / landing / 验收报告同步 |
 | **多 PDF / 多页合并只有第一页 A4 有内容，后续页空白**（朋友实测，三档均复现） | 6 页 2×2 实测：旧版第 5 格 `y=-365.43`，被画到页面外 | `src/core/layout.js` 的全局行号改为按每张目标纸取模 `r = floor(i/cols) % rows`；补单元与真实 pdf-lib 集成回归，确认第二张复用第一张格位，三档重建通过 |
 | **费用分类仅支持火车票/打车**（用户反馈：加油、通讯、购物等常见票无法归类） | 用户实测 + 源码核对：旧版只有 `isTrain`/`isRide`，其余全落「其他」 | `src/p1/extract.js` 新增统一 `category`/`categoryOf()`/`categoryLabel()`：按火车票→打车→加油→通讯→住宿→购物→餐饮→其他顺序归类，购买方名称不参与判定；界面标签、CSV、Excel 三表、差旅报销单同步；补单元与集成回归 |
 | **加油扫描票与机票电子普票识别不出关键字段**（用户提供两份 PDF 实测） | 加油票文本层乱码且三金额并列，旧版取税前 `185.84`；机票为「标签集中、值集中」版式，旧版销方/购买方/日期为空 | `extract.js` 增加金额回退（优先合计、否则取所有 ¥ 金额最大值）、松散日期与分组标签公司名回退；新增机票类别 `交通-飞机`；文件名兜底提取发票代码/号码与类别（`applyFilenameHints`）；两份真实票本地复验：加油票 `¥210.00 / 2022-02-21 / 59931840 / 031002100711 / 交通-加油`，机票 `¥1217.00 / 2026-11-27 / 销方畅博电子 / 购买方上海华程西南国际旅行社 / 交通-飞机`。真实发票不入库 |
@@ -204,6 +204,7 @@
 | **Ultra 步骤 1「加载本地 OCR 资源包」标题被包在绿色框内，与步骤 2 标题风格不一致；「生成预览与打印」上方缺少功能区横线**（用户截图箭头反馈） | 用户双箭头截图：① `.ocr-prep` 绿色框内嵌 `<h3 class="step ocr-prep-head">`，标题与步骤 2「选择发票」的框外标题视觉不统一；② `#step-preview` 紧接复选组 `.checks`，与上方拼版设置区无分隔线 | `build.pl` `$pre_html`：`<h3 class="step" id="step-ocr" data-step="…"><span class="step-no">1</span>加载本地 OCR 资源包<span class="pill cat">可选前置</span></h3>` 移到绿色框外，与 `#step-import` 标题同规格，`.ocr-prep` 框内仅保留加载按钮、状态与说明；`step-ocr` 完成态 `updateStep` 仍作用于该标题。`shell.html` 在 `#step-preview` 前新增 `<div class="step-sep">`，`style.css` 新增 `.step-sep{margin:16px 0 14px;border-top:1px solid var(--line);height:0}`（与 `.xpanel` 横线一致），删除已无用的 `.ocr-prep-head` 并把 `.ocr-prep .actions` 顶部外边距归零。`verify_build.py` 每档新增 2 项断言（步骤 1 标题位于绿色框外、`#step-preview` 上方存在分割线；128→136）；截图核对 Ultra 与 Lite 页面布局正常。四档重建、门禁 136/136、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 | **选择文件夹说明中浏览器英文提示缺少中文解释、未突出「选择存放发票的文件夹」；报销单生成后提示已定位预览但页面未真正停在预览区**（用户截图反馈） | 用户截图：① 说明弹层只写英文 `Upload N files to this site?`，未给中文对照；「建议只选择存放发票的子文件夹」与普通说明同色同字重，不够醒目；② 报销单合并包把发票排在报销单之前（预览第 1 页先看到发票），且 `focusPreview` 仅调用一次平滑 `scrollIntoView`，预览 iframe 加载重排后可能未停在预览区 | ① `shell.html` 弹层文案补充中文翻译「（中文：上传 N 个文件到此网站？）」与「请点击弹窗里的 Upload（上传）继续」；「请选择存放发票的文件夹」单独成段并加 `modal-emph` 类；`style.css` 新增 `.modal-text.modal-emph{color:var(--ink);font-weight:600}` 加粗强调。② `app.js` 报销单合并包改为 `[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`，报销单排在首页；`focusPreview` 拆出 `scrollToPreviewBox()` 使用 `behavior:'auto'` 立即定位，并在 `requestAnimationFrame` 与 260ms 后再校正一次，保证 iframe 加载/重排后仍停在预览区。`verify_build.py` 扩展文件夹说明断言并每档新增报销单置首与滚动校正断言（136→140）；E2E 报销单预览断言增加「在视口内」校验（保持 77 项）。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 | **不同版本的单文件大小上限差异过大且超出电子发票实际体积（2/10/25/50MB）**（用户决策：收敛为 2/5/8/10MB，单批份数维持 20/100/300/500） | 用户分析：数电票 PDF 多为几十~几百 KB，扫描件/手机照片约 1~3MB，25MB/50MB 单文件上限脱离实际且放大理论内存峰值（原上限组合最坏 25GB） | ① `build.pl` 四档 `limits.mb` 调整为 Lite 2、Standard 5、Pro 8、Ultra 10（`files` 保持 20/100/300/500），导入提示自动注入「单个 ≤5MB · 单批 ≤100 个」等分档文案；`src/core/util.js` 未注入默认值同步为 10MB/500；`test/verify_build.py` `EDITION_LIMITS` 与 `test/run_unit.js` 边界用例改为 Pro 8MB。② landing 三个 HTML（`docs/landing/index.html` 四档对比表与卡片；`index-b.html`、`index-c.html` 三档对比表与卡片）同步为 2/5/8/10 MB 与 20/100/300/500 份。③ `README.md`、`docs/PRD.md/html`、`docs/DEV_PLAN.md/html`、`docs/VERIFY_REPORT.md` 与私有库副本同步。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全通过 |
+| **使用当天日期作为版本号并同步更新 landing page**（用户要求：发布 4 个版本并更新 landing page） | 日期更新 | `build.pl` `$VER` 由 `v1.0.2026.1222` 更新为 `v1.0.2026.1223`（2026-12-23）；四档重建 title/kicker/WCF.VERSION 均为新版本；landing page 三份 HTML（`docs/landing/index.html`、`index-b.html`、`index-c.html`）顶部 badge 与 footer 版本号同步更新为 `v1.0.2026.1223`；私有库副本同步更新。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全部通过 |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 
