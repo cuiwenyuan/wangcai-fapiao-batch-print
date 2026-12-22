@@ -72,7 +72,17 @@ my %EDITIONS = (
     <button type="button" id="btn-excel" class="btn">财务四表 Excel</button>
     <span class="sel-label">报销单模板</span>
     <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
-    <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
+    <button type="button" id="btn-reimburse" class="btn">生成报销单并预览</button>
+    <button type="button" id="btn-reimburse-only" class="btn">仅下载报销单 PDF</button>
+  </div>
+  <div id="reimburse-result" class="reimburse-result" hidden>
+    <span id="reimburse-summary" class="reimburse-summary"></span>
+    <span class="reimburse-actions">
+      <button type="button" id="btn-reimburse-download" class="mini-btn primary">下载合并 PDF</button>
+      <button type="button" id="btn-reimburse-only-download" class="mini-btn">仅下载报销单</button>
+      <button type="button" id="btn-reimburse-print" class="mini-btn">打印</button>
+      <button type="button" id="btn-reimburse-view" class="mini-btn">查看预览</button>
+    </span>
   </div>
   <p class="hint">信息提取覆盖金额/号码/日期/销方、项目名称与双分类（报税按税收分类编码口径、报销按费用科目口径）；分类以票面项目名称为第一判据，销方名称仅作兜底。火车票发票额外识别乘车人、车次、行程、票价。扫描件无文本层者不做识别，可直接拼版。</p>
 </div>
@@ -98,7 +108,17 @@ HTML
     <button type="button" id="btn-excel" class="btn">财务四表 Excel</button>
     <span class="sel-label">报销单模板</span>
     <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
-    <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
+    <button type="button" id="btn-reimburse" class="btn">生成报销单并预览</button>
+    <button type="button" id="btn-reimburse-only" class="btn">仅下载报销单 PDF</button>
+  </div>
+  <div id="reimburse-result" class="reimburse-result" hidden>
+    <span id="reimburse-summary" class="reimburse-summary"></span>
+    <span class="reimburse-actions">
+      <button type="button" id="btn-reimburse-download" class="mini-btn primary">下载合并 PDF</button>
+      <button type="button" id="btn-reimburse-only-download" class="mini-btn">仅下载报销单</button>
+      <button type="button" id="btn-reimburse-print" class="mini-btn">打印</button>
+      <button type="button" id="btn-reimburse-view" class="mini-btn">查看预览</button>
+    </span>
   </div>
   <p class="hint">Pro：一式两份、自动裁边、OFD/HEIC 扩展、报销单与发票合并打印。OFD 走页面图像路线，不保留文字层与签章。</p>
 </div>
@@ -135,7 +155,17 @@ HTML
     <button type="button" id="btn-excel" class="btn">财务四表 Excel</button>
     <span class="sel-label">报销单模板</span>
     <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
-    <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
+    <button type="button" id="btn-reimburse" class="btn">生成报销单并预览</button>
+    <button type="button" id="btn-reimburse-only" class="btn">仅下载报销单 PDF</button>
+  </div>
+  <div id="reimburse-result" class="reimburse-result" hidden>
+    <span id="reimburse-summary" class="reimburse-summary"></span>
+    <span class="reimburse-actions">
+      <button type="button" id="btn-reimburse-download" class="mini-btn primary">下载合并 PDF</button>
+      <button type="button" id="btn-reimburse-only-download" class="mini-btn">仅下载报销单</button>
+      <button type="button" id="btn-reimburse-print" class="mini-btn">打印</button>
+      <button type="button" id="btn-reimburse-view" class="mini-btn">查看预览</button>
+    </span>
   </div>
   <p class="hint">Ultra 包含 Pro 全部财务能力：CSV、财务四表 Excel、排序（列表头）、报销单与发票合并打印。</p>
 </div>

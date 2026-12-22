@@ -37,7 +37,7 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
       const outbound = await page.locator('#wcf-outbound-count').textContent();
       ok(`${ed} outbound=0 on load`, outbound.trim() === '0', outbound);
       const emptyDisabled = await page.evaluate(() =>
-        ['btn-preview', 'btn-download', 'btn-print', 'btn-csv', 'btn-excel', 'btn-reimburse']
+        ['btn-preview', 'btn-download', 'btn-print', 'btn-csv', 'btn-excel', 'btn-reimburse', 'btn-reimburse-only']
           .every(id => { const e = document.getElementById(id); return !e || e.disabled; }));
       ok(`${ed} actions disabled when empty`, emptyDisabled);
 
@@ -71,6 +71,78 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         await page.setInputFiles('#file-input', meetingPdf);
         await page.waitForFunction(() => /已自动排除/.test(document.getElementById('error-list').textContent), null, { timeout: 10000 });
         ok('standard auto filter excludes pdf', (await page.locator('#file-count').textContent()).trim() === '0');
+
+        // 报销单：仅下载 PDF（仅报销单）→ 结果条就地反馈；生成并预览合并包 → 下载合并 / 仅报销单
+        await page.uncheck('#autoFilter');
+        await page.setInputFiles('#file-input', path.join(ROOT, 'test/fixtures/invoice-1.pdf'));
+        await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        /* 下载走浏览器 blob 下载；无头环境真实下载会与页面关闭产生导航竞态，
+           这里拦截 createObjectURL / 锚点 click 捕获导出文件名与 PDF Blob 大小。 */
+        await page.evaluate(() => {
+          window.__wcfDL = [];
+          var origClick = HTMLAnchorElement.prototype.click;
+          var origCreate = URL.createObjectURL;
+          URL.createObjectURL = function (b) {
+            var url = origCreate.call(URL, b);
+            window.__wcfDL.push({ kind: 'blob', size: b && b.size, type: b && b.type, url: url });
+            return url;
+          };
+          HTMLAnchorElement.prototype.click = function () {
+            if (this.download) {
+              window.__wcfDL.push({ kind: 'download', name: this.download, href: this.href });
+              return;
+            }
+            return origClick.apply(this, arguments);
+          };
+        });
+        await page.click('#btn-reimburse-only');
+        await page.waitForFunction(() => !document.getElementById('reimburse-result').hidden, null, { timeout: 5000 });
+        const dlOnlyDirect = await page.evaluate(() => window.__wcfDL.splice(0));
+        const dlOnlyEvt = dlOnlyDirect.find(x => x.kind === 'download');
+        ok('standard reimburse-only direct download filename',
+          !!dlOnlyEvt && /^费用报销单_\d{8}_\d{6}\.pdf$/.test(dlOnlyEvt.name),
+          dlOnlyEvt ? dlOnlyEvt.name : JSON.stringify(dlOnlyDirect));
+        ok('standard reimburse-only direct download pdf blob',
+          dlOnlyDirect.some(x => x.kind === 'blob' && x.type === 'application/pdf' && x.size > 0));
+        const onlySummary = await page.locator('#reimburse-summary').textContent();
+        ok('standard reimburse-only inline summary',
+          /已生成仅报销单/.test(onlySummary) && /不含发票/.test(onlySummary), onlySummary);
+        const onlyActions = await page.evaluate(() => ({
+          only: !document.getElementById('btn-reimburse-only-download').hidden,
+          merged: !document.getElementById('btn-reimburse-download').hidden
+        }));
+        ok('standard reimburse-only shows only download',
+          onlyActions.only && !onlyActions.merged, JSON.stringify(onlyActions));
+
+        await page.click('#btn-reimburse');
+        await page.waitForFunction(() => /已生成合并打印包/.test(document.getElementById('reimburse-summary').textContent), null, { timeout: 10000 });
+        const mergedSummary = await page.locator('#reimburse-summary').textContent();
+        ok('standard reimburse merged inline summary',
+          /已生成合并打印包/.test(mergedSummary) && /1 份发票/.test(mergedSummary), mergedSummary);
+        const mergedButtons = await page.evaluate(() =>
+          ['btn-reimburse-download', 'btn-reimburse-only-download', 'btn-reimburse-print', 'btn-reimburse-view']
+            .every(id => { const e = document.getElementById(id); return e && !e.hidden && !e.disabled; }));
+        ok('standard reimburse result actions visible', mergedButtons);
+        ok('standard reimburse preview shown', await page.locator('#preview-box').isVisible());
+        ok('standard reimburse preview highlighted',
+          await page.evaluate(() => document.getElementById('preview-box').classList.contains('flash')));
+
+        await page.evaluate(() => { window.__wcfDL.length = 0; });
+        await page.click('#btn-reimburse-download');
+        const dlMerged = await page.evaluate(() => window.__wcfDL.splice(0));
+        const dlMergedEvt = dlMerged.find(x => x.kind === 'download');
+        ok('standard reimburse merged download filename',
+          !!dlMergedEvt && /^报销单合并打印_\d{8}_\d{6}\.pdf$/.test(dlMergedEvt.name),
+          dlMergedEvt ? dlMergedEvt.name : JSON.stringify(dlMerged));
+        ok('standard reimburse merged download pdf blob',
+          dlMerged.some(x => x.kind === 'blob' && x.type === 'application/pdf' && x.size > 0));
+        await page.evaluate(() => { window.__wcfDL.length = 0; });
+        await page.click('#btn-reimburse-only-download');
+        const dlOnlyBar = await page.evaluate(() => window.__wcfDL.splice(0));
+        const dlOnlyBarEvt = dlOnlyBar.find(x => x.kind === 'download');
+        ok('standard reimburse-only bar download filename',
+          !!dlOnlyBarEvt && /^费用报销单_\d{8}_\d{6}\.pdf$/.test(dlOnlyBarEvt.name),
+          dlOnlyBarEvt ? dlOnlyBarEvt.name : JSON.stringify(dlOnlyBar));
       }
 
       if (ed === 'lite') {

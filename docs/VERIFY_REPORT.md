@@ -10,8 +10,8 @@
 | 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **168/168 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **41/41 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
-| 构建产物门禁 | Python `test/verify_build.py` | **96/96 通过** | S4/S7 · NFR 隐私/体积/兼容 |
-| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、疑似非发票标记、一键批量移除与导入后自动排除 | **45/45 通过** | S4/S7 · Ultra OCR/隐私/交互 |
+| 构建产物门禁 | Python `test/verify_build.py` | **100/100 通过** | S4/S7 · NFR 隐私/体积/兼容 |
+| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、疑似非发票标记、一键批量移除、导入后自动排除、报销单结果条与仅报销单下载 | **56/56 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
 
@@ -39,17 +39,17 @@
 - 隐私层：`fetch` 被替换并 reject，外发计数从 0→1、拦截日志正确记录。
 - 四产物均含 CSP、应用代码标记、内联 pdf-lib。
 
-### 1.3 构建门禁覆盖点（96 项）
-每版本 22 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）；另加 8 项 OCR 资源包检查（magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
+### 1.3 构建门禁覆盖点（100 项）
+每版本 23 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）；另加 8 项 OCR 资源包检查（magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
 
 ## 2. 构建产物
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 632,515 B | 2,097,152 B | `2cd8f8dc058841bd` |
-| Standard | 680,984 B | 5,242,880 B | `88987aab41d9e883` |
-| Pro | 680,846 B | 10,485,760 B | `69d0daafc450526a` |
-| Ultra | 779,982 B | 2,097,152 B | `39dcdf9715d7aabe` |
+| Lite | 639,204 B | 2,097,152 B | `276103e1ddab812a` |
+| Standard | 688,353 B | 5,242,880 B | `a57ea315a38906c6` |
+| Pro | 688,215 B | 10,485,760 B | `bf9fbfbe804d02d2` |
+| Ultra | 787,351 B | 2,097,152 B | `0e79ba044bcf3e7c` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
 > 本轮（2026-12-22）按 `v1.0.2026.1222` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.74MiB，连同资源包约 7.52MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
@@ -186,6 +186,8 @@
 
 | **选择文件夹时混入的其他图片/PDF（非发票）被一并导入，只能逐个删除**（用户反馈） | 代码审查：`importer.js` 按扩展名接收文件夹内全部文件；`assessBatch()` 仅标「疑似非发票」并保留；列表头只有「清空」，无批量清理入口 | `app.js`：① `renderList()` 统计 `f.suspect`，列表头新增 `#btn-clean-suspect`「移除疑似非发票（N）」（仅有疑似时显示），点击 `removeSuspects()` 一次性移除全部疑似文件、作废旧拼版结果、重算查重并清理对应提示；② `assessBatch()` 读取 `#autoFilter`，勾选「导入后自动排除疑似非发票」时在识别完成后直接过滤，把被排除文件名汇总到提示区与状态栏；③ `dropNotice()` 删除文件时同步清理对应提示。`build.pl` 仅给有识别能力的 Standard/Pro/Ultra 注入 `#autoFilter`（Lite 无识别能力不显示）；`style.css` 增加 `.import-opt` 与红色批量移除链接样式。E2E 新增 Standard 非发票 PDF 与 Ultra 非发票图片共 12 项断言，并修正原 `ocr-non-invoice.png` 文件名含 `invoice` 弱线索导致「疑似非发票」断言被前一张图掩盖的问题；门禁新增 `#btn-clean-suspect` 与分档 `#autoFilter` 断言（88→96 项）。无文本层图片/扫描 PDF 在 Standard/Pro 无 OCR 时仍无法判定，属版本能力边界（Ultra 加载资源包后可识别）。四档重建、门禁 96/96、单测 168/168、集成 41/41、E2E 45/45 全通过 |
 
+| **点击「生成报销单」后看不到屏幕变化，财务交付区没有下载 PDF 按钮**（用户反馈；确认方案：就地结果条 + 自动定位，并直接下载仅报销单 PDF） | 代码审查：`app.js` 报销单生成后调用 `showPreview()` 显示在页面上方预览区（当前滚动位置之上），状态文案也在上方；财务区仅有「生成报销单」按钮，无就地结果与下载入口 | ① `build.pl` 财务交付区（Standard/Pro/Ultra）新增 `#btn-reimburse-only`「仅下载报销单 PDF」与就地结果条 `#reimburse-result`（摘要 +「下载合并 PDF」「仅下载报销单」「打印」「查看预览」）；「生成报销单并预览」生成合并包后就地显示摘要（如「已生成合并打印包（费用报销单 + N 份发票）· 大小」）并自动滚动到预览区且高亮 1.8s（`.preview-box.flash`）。② `app.js`：`makeReimburseSheet()` 复用报销单生成；`btn-reimburse-only` 直接生成并下载单页报销单（如 `费用报销单_YYYYMMDD_HHMMSS.pdf`，不含发票）并显示结果条；结果条按钮分别导出合并包 `报销单合并打印_*.pdf`、仅报销单、打印合并包与回到预览；`syncActionButtons()` 空列表同时禁用 `btn-reimburse-only`；模板切换或布局/文件变化通过 `clearReimburseResult()` / `invalidateMerged()` 清理过期结果。③ `style.css` 增加 `.reimburse-result` 结果条与 `.preview-box.flash` 高亮样式，覆盖 `[hidden]` 显式隐藏。E2E 新增 Standard 报销单 11 项断言（仅报销单直接下载文件名与 PDF Blob、结果条摘要/按钮可见性、合并预览可见与高亮、合并包/仅报销单下载文件名与 Blob；下载用捕获 `createObjectURL` 与锚点点击验证，避免无头环境真实下载与关页导航竞态）；门禁新增财务结果条按档存在断言（96→100 项）。四档重建、门禁 100/100、单测 168/168、集成 41/41、E2E 56/56 全通过 |
+
 | **Win7 / WinXP 用户反馈无法使用，旧浏览器打开无提示**（用户反馈 + 兼容性审查 + 要求页面提示） | 代码审查：应用主脚本为 ES2017（`async/await`/`padStart`）+ CSS Grid，Ultra 另需 `DecompressionStream` 与 OCR 包内 pdf.js 3.11（`structuredClone`/`.at()`/`replaceAll`）；WinXP 最高 Chrome 49 / Firefox 52 ESR 无法解析主脚本 | README 新增「运行环境与浏览器兼容性」支持矩阵（Chrome/Edge 98+、Firefox 113+、Safari 16.4+；Win7/8.1 受限支持 Chrome/Edge 109、Firefox 115 ESR；WinXP 与 IE/兼容模式明确不支持）；`shell.html` 在主脚本前新增纯 ES5 独立探测脚本与页顶 `#compat-warning` 横幅：基础能力不足（async/Promise/TextDecoder/padStart/CSS Grid）提示无法运行并给出可用浏览器，仅高级能力不足（`DecompressionStream`/`structuredClone`/`.at`/`replaceAll`）提示基础功能可用但 Ultra OCR/OFD 等不受支持；现代浏览器保持隐藏。门禁新增每档探测脚本断言（84→88 项）；浏览器模拟实测（禁用 `DecompressionStream` → 软提示；禁用 `padStart`/`TextDecoder` → 无法运行提示；现代 Edge → 隐藏）。四档重建、门禁 88/88、单测 168/168、集成 41/41、E2E 33/33 全通过 |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
@@ -194,7 +196,7 @@
 
 | 验证项 | 状态 | 说明 |
 | --- | --- | --- |
-| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，45/45 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、疑似非发票标记、一键批量移除与导入后自动排除；外发计数全程保持 0。 |
+| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，56/56 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、疑似非发票标记、一键批量移除、导入后自动排除、报销单结果条与仅报销单下载；外发计数全程保持 0。 |
 | 真实 100/300 张拼版性能测试 | **未执行** | 需在真实浏览器中运行 W1~W16 S5 阶段计时；性能基准机与测试集已在 DEV_PLAN §5 定义。本次仅用 100 条 UI 行验证了布局稳定性，未测拼版耗时。 |
 | 「所有发票都能识别」的全量验证 | **未执行/不适用** | 不联网验真；Ultra 已具备本地 OCR/OFD 字段识别，但仍需代表性样本集才能承诺覆盖。当前能力边界是「可提取文本层的 PDF + 常见数电票 XML + Ultra 的本地 OCR/OFD 字段识别」 |
 | Ultra 真实资源包上传与 OCR 初始化 E2E | **已执行，通过** | IDE 内置浏览器仍禁止 `file://` 且 CDP 禁止 `DOM.setFileInputFiles`；改为本地安装 playwright-core 并驱动系统 Edge，已真实上传 7.12MB `.wcfpack`，图片与扫描 PDF 均 OCR 输出 `INVOICE 123.45`，列表出现 OCR 标记，无 OCR 错误、无外发。 |
@@ -216,7 +218,7 @@
 
 ```bash
 perl build.pl                                                       # 构建
-py -3 test/verify_build.py                                          # 门禁校验（96 项）
+py -3 test/verify_build.py                                          # 门禁校验（100 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（168 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（41 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）

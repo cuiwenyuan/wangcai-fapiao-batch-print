@@ -10,6 +10,9 @@
   var importQueue = Promise.resolve();
   var buildPromise = null;
   var epoch = 0;          /* 清空后作废仍在进行的导入/拼版任务 */
+  var reimburseOnlyBytes = null;   /* 仅报销单 PDF（不含发票） */
+  var reimburseMergedBytes = null; /* 报销单 + 发票合并 PDF 快照 */
+  var reimburseMeta = null;        /* { templateName, invoiceCount } */
 
   function $(id) { return document.getElementById(id); }
 
@@ -31,7 +34,7 @@
   function syncActionButtons() {
     var has = files.length > 0;
     ['btn-preview', 'btn-download', 'btn-print', 'btn-preview-print',
-      'btn-csv', 'btn-excel', 'btn-reimburse'].forEach(function (id) {
+      'btn-csv', 'btn-excel', 'btn-reimburse', 'btn-reimburse-only'].forEach(function (id) {
       var el = $(id);
       if (!el) return;
       el.disabled = !has;
@@ -52,6 +55,7 @@
   /* 作废最近拼版结果与预览（文件/选项/排序/清空变化后调用，避免下载/打印旧 PDF） */
   function invalidateMerged() {
     mergedBytes = null;
+    clearReimburseResult();
     updateStep('step-preview', false);
     if (previewUrl) {
       try { URL.revokeObjectURL(previewUrl); } catch (e) {}
@@ -445,6 +449,7 @@
     try {
       var bytes = await WCF.PdfEngine.merge(docs, opts);
       if (e !== epoch) return null;
+      clearReimburseResult();
       mergedBytes = bytes;
       setStatus('拼版完成 · ' + WCF.fmtSize(mergedBytes.length) + ' · 可下载 PDF / 直接打印');
       return mergedBytes;
@@ -463,6 +468,65 @@
     box.hidden = false;
     $('preview-meta').textContent = '（打印请用右侧按钮，设置见「打印设置」）';
     updateStep('step-preview', true);
+  }
+
+  /* 报销单结果条：生成后在财务交付区就地显示摘要与下载/打印/预览按钮，避免用户找不到生成结果 */
+  function clearReimburseResult() {
+    reimburseOnlyBytes = null;
+    reimburseMergedBytes = null;
+    reimburseMeta = null;
+    var box = $('reimburse-result');
+    if (box) box.hidden = true;
+    var sum = $('reimburse-summary');
+    if (sum) sum.textContent = '';
+  }
+
+  function showReimburseResult() {
+    var box = $('reimburse-result'), sum = $('reimburse-summary');
+    if (!box || !sum || !reimburseMeta) return;
+    var m = reimburseMeta;
+    var merged = !!reimburseMergedBytes, only = !!reimburseOnlyBytes;
+    var bits = [];
+    if (merged) {
+      bits.push('已生成合并打印包（' + m.templateName + ' + ' + m.invoiceCount + ' 份发票）· ' + WCF.fmtSize(reimburseMergedBytes.length));
+      if (only) bits.push('仅报销单 ' + WCF.fmtSize(reimburseOnlyBytes.length));
+    } else if (only) {
+      bits.push('已生成仅报销单：' + m.templateName + ' · ' + WCF.fmtSize(reimburseOnlyBytes.length) + '（不含发票）');
+    }
+    sum.textContent = '✓ ' + bits.join(' · ');
+    var vis = {
+      'btn-reimburse-download': merged,
+      'btn-reimburse-print': merged,
+      'btn-reimburse-view': merged,
+      'btn-reimburse-only-download': only
+    };
+    Object.keys(vis).forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.hidden = !vis[id];
+      el.disabled = !vis[id];
+    });
+    box.hidden = false;
+  }
+
+  /* 滚动到预览并短暂高亮，解决「点生成报销单后看不到屏幕变化」 */
+  function focusPreview() {
+    var box = $('preview-box');
+    if (!box || box.hidden) return;
+    if (box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.classList.remove('flash');
+    void box.offsetWidth; /* 强制重排：连续生成时也能重新触发高亮 */
+    box.classList.add('flash');
+    setTimeout(function () { box.classList.remove('flash'); }, 1800);
+  }
+
+  async function makeReimburseSheet() {
+    var key = $('reimburse-tpl') ? $('reimburse-tpl').value : 'expense';
+    var tpls = WCF.Reimburse.TEMPLATES || {};
+    var tpl = tpls[key] || { name: '报销单' };
+    var data = WCF.Reimburse.buildRows(files.map(function (f) { return f.record; }), key);
+    var bytes = await WCF.Reimburse.toPdf(data);
+    return { key: key, templateName: tpl.name, bytes: bytes };
   }
 
   function bindPreset() {
@@ -514,21 +578,73 @@
       var e = epoch;
       try {
         setStatus('正在生成报销单…');
-        var key = $('reimburse-tpl') ? $('reimburse-tpl').value : 'expense';
-        var data = WCF.Reimburse.buildRows(files.map(function (f) { return f.record; }), key);
-        var pdf = await WCF.Reimburse.toPdf(data);
-        await ensureBoxes();
-        var docs = (await collectInputDocs()).concat([{ bytes: pdf, name: '报销单' }]);
+        var sheet = await makeReimburseSheet();
         if (e !== epoch) return;
-        var bytes = await WCF.PdfEngine.merge(docs, collectOpts());
+        await ensureBoxes();
+        if (e !== epoch) return;
+        var docs = await collectInputDocs();
+        if (e !== epoch) return;
+        var bytes = await WCF.PdfEngine.merge(
+          docs.concat([{ bytes: sheet.bytes, name: sheet.templateName }]), collectOpts());
         if (e !== epoch) return;
         mergedBytes = bytes;
+        reimburseOnlyBytes = sheet.bytes;
+        reimburseMergedBytes = bytes;
+        reimburseMeta = { templateName: sheet.templateName, invoiceCount: docs.length };
         showPreview(mergedBytes);
+        showReimburseResult();
+        focusPreview();
         updateStep('step-finance', true);
-        setStatus('报销单已生成 · ' + WCF.fmtSize(mergedBytes.length));
+        setStatus('报销单已生成并定位到预览 · 合并包 ' + WCF.fmtSize(mergedBytes.length)
+          + ' · 可下载合并 PDF 或仅下载报销单');
       } catch (err) {
         if (e === epoch) setStatus('生成报销单失败：' + err.message, true);
       }
+    });
+    /* 仅下载报销单：不拼版发票，直接生成并下载单页报销单 PDF */
+    $('btn-reimburse-only') && $('btn-reimburse-only').addEventListener('click', async function () {
+      if (!files.length) { setStatus('请先导入发票文件', true); return; }
+      var e = epoch;
+      try {
+        setStatus('正在生成报销单…');
+        var sheet = await makeReimburseSheet();
+        if (e !== epoch) return;
+        reimburseOnlyBytes = sheet.bytes;
+        if (!reimburseMeta || reimburseMeta.templateName !== sheet.templateName) {
+          reimburseMergedBytes = null;
+          reimburseMeta = { templateName: sheet.templateName, invoiceCount: 0 };
+        }
+        showReimburseResult();
+        WCF.Exporter.download(reimburseOnlyBytes, sheet.templateName + '_' + WCF.stamp() + '.pdf');
+        updateStep('step-finance', true);
+        setStatus('已直接下载 ' + sheet.templateName + ' PDF（仅报销单，不含发票）· ' + WCF.fmtSize(reimburseOnlyBytes.length));
+      } catch (err) {
+        if (e === epoch) setStatus('生成报销单失败：' + err.message, true);
+      }
+    });
+    /* 财务交付区结果条：下载合并 PDF / 仅下载报销单 / 打印合并包 / 回到预览 */
+    $('btn-reimburse-download') && $('btn-reimburse-download').addEventListener('click', function () {
+      if (!reimburseMergedBytes) { setStatus('请先点击「生成报销单并预览」', true); return; }
+      WCF.Exporter.download(reimburseMergedBytes, '报销单合并打印_' + WCF.stamp() + '.pdf');
+      setStatus('已下载合并打印 PDF · ' + WCF.fmtSize(reimburseMergedBytes.length));
+    });
+    $('btn-reimburse-only-download') && $('btn-reimburse-only-download').addEventListener('click', function () {
+      if (!reimburseOnlyBytes) { setStatus('请先生成报销单', true); return; }
+      var name = (reimburseMeta && reimburseMeta.templateName) || '报销单';
+      WCF.Exporter.download(reimburseOnlyBytes, name + '_' + WCF.stamp() + '.pdf');
+      setStatus('已下载 ' + name + ' PDF（仅报销单，不含发票）· ' + WCF.fmtSize(reimburseOnlyBytes.length));
+    });
+    $('btn-reimburse-print') && $('btn-reimburse-print').addEventListener('click', function () {
+      if (!reimburseMergedBytes) { setStatus('请先点击「生成报销单并预览」', true); return; }
+      WCF.Exporter.print(reimburseMergedBytes);
+    });
+    $('btn-reimburse-view') && $('btn-reimburse-view').addEventListener('click', function () {
+      if (!reimburseMergedBytes) { setStatus('请先点击「生成报销单并预览」', true); return; }
+      focusPreview();
+    });
+    $('reimburse-tpl') && $('reimburse-tpl').addEventListener('change', function () {
+      if (reimburseMergedBytes) invalidateMerged();
+      else clearReimburseResult();
     });
   }
 

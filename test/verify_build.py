@@ -94,6 +94,14 @@ for ed in EDITS:
     want_filter = ed != 'lite'
     ok(ed + ' auto-filter option ' + ('present' if want_filter else 'absent'),
        ('id="autoFilter"' in s) == want_filter)
+    # 财务交付（报销单）：Standard/Pro/Ultra 含就地下载结果条与「仅下载报销单 PDF」，Lite 不含
+    finance_ids = ['btn-reimburse', 'btn-reimburse-only', 'reimburse-result',
+                   'btn-reimburse-download', 'btn-reimburse-only-download',
+                   'btn-reimburse-print', 'btn-reimburse-view']
+    has_finance = all(('id="%s"' % i) in s for i in finance_ids)
+    ok(ed + ' reimburse result controls ' + ('present' if want_filter else 'absent'),
+       has_finance == want_filter
+       and (('id="btn-reimburse"') in s) == want_filter)
 
     # 8. pdf-lib 内联（三版都有）
     ok(ed + ' pdf-lib inlined', 'PDFLib' in s or 'PDFDocument' in s)

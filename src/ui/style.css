@@ -142,7 +142,8 @@ h4{font-size:14px;margin:16px 0 6px;color:var(--brand);font-weight:600}
 /* 预计 A4 张数：随排版选择实时更新 */
 .sheet-estimate{font-size:12px;color:var(--muted)}
 .sheet-estimate b{color:var(--brand);font-size:15px;font-weight:600}
-.preview-box{margin-top:16px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.preview-box{margin-top:16px;border:1px solid var(--line);border-radius:6px;overflow:hidden;transition:box-shadow .25s}
+.preview-box.flash{box-shadow:0 0 0 2px var(--brand),0 0 0 6px rgba(7,193,96,.16)}
 .preview-head{background:#f7f7f7;padding:8px 12px;font-size:12px;font-weight:600;color:var(--ink);
   display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .preview-head #preview-meta{font-weight:400;color:var(--muted)}
@@ -170,6 +171,16 @@ footer a{color:var(--muted);text-decoration:none}
 footer a:hover{color:var(--muted);text-decoration:underline}
 .xpanel{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
 .xpanel h3.step{margin-top:0}
+.reimburse-result{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;
+  padding:9px 12px;border:1px solid #cdeedb;background:#f4fbf7;border-radius:6px;font-size:12px;color:#1a7f45}
+.reimburse-result[hidden]{display:none}
+.reimburse-summary{flex:1 1 220px;line-height:1.6}
+.reimburse-actions{display:flex;flex-wrap:wrap;gap:6px}
+.reimburse-result .mini-btn{border:1px solid var(--line);background:#fff;color:var(--ink);
+  border-radius:5px;padding:4px 12px;cursor:pointer;font-size:12px;line-height:1.2}
+.reimburse-result .mini-btn:hover{border-color:var(--brand);color:var(--brand)}
+.reimburse-result .mini-btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.reimburse-result .mini-btn.primary:hover{background:var(--brand-dark);color:#fff}
 
 /* 中等宽度退回单栏：导入区在上、设置区在下 */
 @media(max-width:900px){
