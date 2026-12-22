@@ -51,7 +51,7 @@
   };
 
   /* 版本限制（单文件大小 / 单批份数）：由 build.pl 按档注入，未注入时用默认值 */
-  WCF.LIMITS = global.__WCF_LIMITS__ || { maxFileBytes: 20 * 1024 * 1024, maxFileMB: 20, maxFiles: 300 };
+  WCF.LIMITS = global.__WCF_LIMITS__ || { maxFileBytes: 10 * 1024 * 1024, maxFileMB: 10, maxFiles: 500 };
 
   /* 按版本允许的扩展名（与界面 accept 一致）：由 build.pl 按档注入，未注入时全格式 */
   var acceptRaw = global.__WCF_ALLOWED_EXTS__ || '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic';

@@ -416,9 +416,9 @@ ok('csv shopping category', /办公采购发票/.test(ccat));
 WCF.LIMITS = { maxFileBytes: 2 * 1024 * 1024, maxFileMB: 2, maxFiles: 20 };
 ok('importer lite 2MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 2 * 1024 * 1024 }) === null);
 ok('importer lite 2MB+1 rejected', /2MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 2 * 1024 * 1024 + 1 }) || ''));
-WCF.LIMITS = { maxFileBytes: 25 * 1024 * 1024, maxFileMB: 25, maxFiles: 300 };
-ok('importer pro 25MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 25 * 1024 * 1024 }) === null);
-ok('importer pro 25MB+1 rejected', /25MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 25 * 1024 * 1024 + 1 }) || ''));
+WCF.LIMITS = { maxFileBytes: 8 * 1024 * 1024, maxFileMB: 8, maxFiles: 300 };
+ok('importer pro 8MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 8 * 1024 * 1024 }) === null);
+ok('importer pro 8MB+1 rejected', /8MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 8 * 1024 * 1024 + 1 }) || ''));
 ok('importer bad ext', /不支持的格式/.test(WCF.Importer.validate({ name: 'a.exe', size: 10 }) || ''));
 /* 单批上限截断：假 DOM 走 attach 完整链路（已有 1 份，上限 2 → 再导 4 份只收 1） */
 WCF.LIMITS = { maxFileBytes: 2 * 1024 * 1024, maxFileMB: 2, maxFiles: 2 };

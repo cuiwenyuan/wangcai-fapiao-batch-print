@@ -24,7 +24,7 @@
 - 查重：指纹稳定性、首张不判重、重复票定位。
 - 排序重命名、Excel 三表（明细/分类汇总/查重表）、CSV BOM 与表头、预计 A4 张数估算（9页2合1→5 / 4合1→3 / 一式两份翻倍 / 空列表→0）。
 - 发票类型判定：滴滴打车数电普票（旅客运输服务/出租车/交通运输服务）不判为火车票、标记 `isRide`；「车次」文本判为火车票；打车金额提取（价税合计 20.70）；Excel 分类交通-铁路/交通-打车/其他与明细类型；CSV 类别列。
-- 版本限制：单文件大小/单批份数按档校验（Lite 2MB+1 拒绝且提示 2MB、Pro 25MB+1 拒绝且提示 25MB、边界值恰好等于上限时放行、非法扩展名拒绝）；假 DOM 走 `attach` 完整链路验证单批超限截断（已有 1 份 + 上限 2 → 4 份只收 1）与提示文案。
+- 版本限制：单文件大小/单批份数按档校验（Lite 2MB+1 拒绝且提示 2MB、Pro 8MB+1 拒绝且提示 8MB、边界值恰好等于上限时放行、非法扩展名拒绝）；假 DOM 走 `attach` 完整链路验证单批超限截断（已有 1 份 + 上限 2 → 4 份只收 1）与提示文案。
 - 文件夹后缀白名单（5 项）：Lite 仅接收 `a.pdf/B.PDF`，`photo.png/doc.docx/notes.txt/book.xlsx` 被排除并只汇总一条「已按后缀过滤 4 个不支持的文件（.png×1、.docx×1…）」；Standard 白名单保留 `p.jpg/q.webp`、过滤 `r.heic/s.doc` 并汇总 2 个；单文件选择 `note.txt` 仍逐项报「不支持的格式：.txt」。
 - 数电票规范扩展（依据国家税务总局公告 2024 年第 11 号、民航公告 2024 年第 9 号及北京税务 PDF/OFD/XML 交付解读）：新增交通-通行费、交通-货运、医疗、车辆-机动车、车辆-二手车、建筑服务、不动产、农产品分类；XML 按 `localName` 兼容 `<d:发票号码>` 等命名空间标签并抽取税额/项目/备注/开票人/航空字段。
 - 航空运输电子客票行程单：识别 `isFlight`、`passenger`、`flight`、`route`、`fare`、`fuelFee`、`civilFund`、`tax`；无价税合计时按票价+燃油费+民航基金+税额回退汇总。
@@ -48,10 +48,10 @@
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 658,655 B | 2,097,152 B | `a894a0c5e6e75a89` |
-| Standard | 709,242 B | 5,242,880 B | `c938c041d973f91e` |
-| Pro | 709,111 B | 10,485,760 B | `5552d8ebe0c8431c` |
-| Ultra | 809,912 B | 2,097,152 B | `eb84212fa59ca12b` |
+| Lite | 658,655 B | 2,097,152 B | `519dd2f6562a191c` |
+| Standard | 709,239 B | 5,242,880 B | `9588746312b9c0a9` |
+| Pro | 709,108 B | 10,485,760 B | `465bc98a01fb7f85` |
+| Ultra | 809,912 B | 2,097,152 B | `edde59a29a9e4a88` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
 > 本轮（2026-12-22）按 `v1.0.2026.1222` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.77MiB，连同资源包约 7.56MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
@@ -60,7 +60,7 @@
 
 ### 2.0 Ultra OCR版（独立档位）
 
-- 定位：仅 Ultra 含 `ofd`/`ocr` feature flag；Lite/Standard/Pro 的界面、体积与能力保持不变。Ultra 单文件上限 2MiB，单批 50MB/500 份。
+- 定位：仅 Ultra 含 `ofd`/`ocr` feature flag；Lite/Standard/Pro 的界面、体积与能力保持不变。Ultra 主 HTML 体积门禁 2MiB，导入单文件上限 10MB，单批 500 份。
 - OFD：ZIP/XML 字段识别（`<TextCode>` → 现有字段解析与分类）；图片型 OFD 提取内嵌图片后走 OCR；**不做用户可见的 OFD 渲染/打印拼版**，打印仍提示另存官方 PDF。
 - OCR：中英 `tessdata_fast` + SIMD/普通双 core，资源包通过用户选择本地 `.wcfpack` 读入内存；core 文本内嵌到 Worker 脚本、Worker 走 Blob URL，`workerBlobURL:false`；运行时修正 tesseract.js 5.1.1 `initialize()` 对自定义语言对象的字段映射（语言名取 `code` 而非字节 `data`）；`cacheMethod:'none'`，不写 IndexedDB；全程不调用 `fetch`/XHR/WebSocket，CSP 保持 `connect-src 'none'`。
 - 覆盖范围：图片型 OFD、图片发票（PNG/JPG/WebP/HEIC）与无文本层 PDF 的前两页（本地 pdf.js 渲染 → OCR）；纯矢量无文字层且无内嵌图片的 OFD 会明确提示。
@@ -203,6 +203,7 @@
 | **Win7 / WinXP 用户反馈无法使用，旧浏览器打开无提示**（用户反馈 + 兼容性审查 + 要求页面提示） | 代码审查：应用主脚本为 ES2017（`async/await`/`padStart`）+ CSS Grid，Ultra 另需 `DecompressionStream` 与 OCR 包内 pdf.js 3.11（`structuredClone`/`.at()`/`replaceAll`）；WinXP 最高 Chrome 49 / Firefox 52 ESR 无法解析主脚本 | README 新增「运行环境与浏览器兼容性」支持矩阵（Chrome/Edge 98+、Firefox 113+、Safari 16.4+；Win7/8.1 受限支持 Chrome/Edge 109、Firefox 115 ESR；WinXP 与 IE/兼容模式明确不支持）；`shell.html` 在主脚本前新增纯 ES5 独立探测脚本与页顶 `#compat-warning` 横幅：基础能力不足（async/Promise/TextDecoder/padStart/CSS Grid）提示无法运行并给出可用浏览器，仅高级能力不足（`DecompressionStream`/`structuredClone`/`.at`/`replaceAll`）提示基础功能可用但 Ultra OCR/OFD 等不受支持；现代浏览器保持隐藏。门禁新增每档探测脚本断言（84→88 项）；浏览器模拟实测（禁用 `DecompressionStream` → 软提示；禁用 `padStart`/`TextDecoder` → 无法运行提示；现代 Edge → 隐藏）。四档重建、门禁 88/88、单测 168/168、集成 41/41、E2E 33/33 全通过 |
 | **Ultra 步骤 1「加载本地 OCR 资源包」标题被包在绿色框内，与步骤 2 标题风格不一致；「生成预览与打印」上方缺少功能区横线**（用户截图箭头反馈） | 用户双箭头截图：① `.ocr-prep` 绿色框内嵌 `<h3 class="step ocr-prep-head">`，标题与步骤 2「选择发票」的框外标题视觉不统一；② `#step-preview` 紧接复选组 `.checks`，与上方拼版设置区无分隔线 | `build.pl` `$pre_html`：`<h3 class="step" id="step-ocr" data-step="…"><span class="step-no">1</span>加载本地 OCR 资源包<span class="pill cat">可选前置</span></h3>` 移到绿色框外，与 `#step-import` 标题同规格，`.ocr-prep` 框内仅保留加载按钮、状态与说明；`step-ocr` 完成态 `updateStep` 仍作用于该标题。`shell.html` 在 `#step-preview` 前新增 `<div class="step-sep">`，`style.css` 新增 `.step-sep{margin:16px 0 14px;border-top:1px solid var(--line);height:0}`（与 `.xpanel` 横线一致），删除已无用的 `.ocr-prep-head` 并把 `.ocr-prep .actions` 顶部外边距归零。`verify_build.py` 每档新增 2 项断言（步骤 1 标题位于绿色框外、`#step-preview` 上方存在分割线；128→136）；截图核对 Ultra 与 Lite 页面布局正常。四档重建、门禁 136/136、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 | **选择文件夹说明中浏览器英文提示缺少中文解释、未突出「选择存放发票的文件夹」；报销单生成后提示已定位预览但页面未真正停在预览区**（用户截图反馈） | 用户截图：① 说明弹层只写英文 `Upload N files to this site?`，未给中文对照；「建议只选择存放发票的子文件夹」与普通说明同色同字重，不够醒目；② 报销单合并包把发票排在报销单之前（预览第 1 页先看到发票），且 `focusPreview` 仅调用一次平滑 `scrollIntoView`，预览 iframe 加载重排后可能未停在预览区 | ① `shell.html` 弹层文案补充中文翻译「（中文：上传 N 个文件到此网站？）」与「请点击弹窗里的 Upload（上传）继续」；「请选择存放发票的文件夹」单独成段并加 `modal-emph` 类；`style.css` 新增 `.modal-text.modal-emph{color:var(--ink);font-weight:600}` 加粗强调。② `app.js` 报销单合并包改为 `[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`，报销单排在首页；`focusPreview` 拆出 `scrollToPreviewBox()` 使用 `behavior:'auto'` 立即定位，并在 `requestAnimationFrame` 与 260ms 后再校正一次，保证 iframe 加载/重排后仍停在预览区。`verify_build.py` 扩展文件夹说明断言并每档新增报销单置首与滚动校正断言（136→140）；E2E 报销单预览断言增加「在视口内」校验（保持 77 项）。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全通过 |
+| **不同版本的单文件大小上限差异过大且超出电子发票实际体积（2/10/25/50MB）**（用户决策：收敛为 2/5/8/10MB，单批份数维持 20/100/300/500） | 用户分析：数电票 PDF 多为几十~几百 KB，扫描件/手机照片约 1~3MB，25MB/50MB 单文件上限脱离实际且放大理论内存峰值（原上限组合最坏 25GB） | ① `build.pl` 四档 `limits.mb` 调整为 Lite 2、Standard 5、Pro 8、Ultra 10（`files` 保持 20/100/300/500），导入提示自动注入「单个 ≤5MB · 单批 ≤100 个」等分档文案；`src/core/util.js` 未注入默认值同步为 10MB/500；`test/verify_build.py` `EDITION_LIMITS` 与 `test/run_unit.js` 边界用例改为 Pro 8MB。② landing 三个 HTML（`docs/landing/index.html` 四档对比表与卡片；`index-b.html`、`index-c.html` 三档对比表与卡片）同步为 2/5/8/10 MB 与 20/100/300/500 份。③ `README.md`、`docs/PRD.md/html`、`docs/DEV_PLAN.md/html`、`docs/VERIFY_REPORT.md` 与私有库副本同步。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 

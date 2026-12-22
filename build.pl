@@ -64,7 +64,7 @@ my %EDITIONS = (
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp',
         accept_hint => '支持 PDF / OFD / XML / PNG / JPG / WebP',
         features => { extract => 1, formats => 1, pro => 0 },
-        limits => { mb => 10, files => 100 },
+        limits => { mb => 5, files => 100 },
         steps => { import => 1, layout => 2, preview => 3, finance => 4 },
         extra_html => <<'HTML',
 <div class="xpanel">
@@ -101,7 +101,7 @@ HTML
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
         accept_hint => '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC',
         features => { extract => 1, formats => 1, pro => 1 },
-        limits => { mb => 25, files => 300 },
+        limits => { mb => 8, files => 300 },
         steps => { import => 1, layout => 2, preview => 3, finance => 4 },
         extra_html => <<'HTML',
 <div class="xpanel">
@@ -138,7 +138,7 @@ HTML
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
         accept_hint => '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC · 图片/扫描件可本地 OCR',
         features => { extract => 1, formats => 1, pro => 1, ofd => 1, ocr => 1 },
-        limits => { mb => 50, files => 500 },
+        limits => { mb => 10, files => 500 },
         steps => { ocr => 1, import => 2, layout => 3, preview => 4, finance => 5 },
         pre_html => <<'HTML',
 <h3 class="step" id="step-ocr" data-step="__WCF_STEP_OCR__"><span class="step-no">__WCF_STEP_OCR__</span>加载本地 OCR 资源包<span class="pill cat">可选前置</span></h3>

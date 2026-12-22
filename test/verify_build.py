@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDITS = ['lite', 'standard', 'pro', 'ultra']
 LIMITS = {'lite': 2*1024*1024, 'standard': 5*1024*1024, 'pro': 10*1024*1024, 'ultra': 2*1024*1024}
 # 版本限制（单文件 MB / 单批份数）：与 build.pl %EDITIONS 的 limits 保持一致
-EDITION_LIMITS = {'lite': (2, 20), 'standard': (10, 100), 'pro': (25, 300), 'ultra': (50, 500)}
+EDITION_LIMITS = {'lite': (2, 20), 'standard': (5, 100), 'pro': (8, 300), 'ultra': (10, 500)}
 # 各档允许的导入后缀（与 build.pl 的 accept 一致）：文件夹导入与文件选择均据此先行过滤
 EDITION_EXTS = {
     'lite': '.pdf',
