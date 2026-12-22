@@ -174,6 +174,26 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           dlOnlyBarEvt ? dlOnlyBarEvt.name : JSON.stringify(dlOnlyBar));
       }
 
+      if (ed === 'pro') {
+        // 文件列表最大高度提升 + 醒目的绿色滚动条
+        const listMetrics = await page.evaluate(() => {
+          const list = document.getElementById('file-list');
+          const rows = [];
+          for (let i = 0; i < 80; i++) rows.push('<div class="file-row"><span>ticket-' + i + '.pdf</span><span class="meta">1 KB</span></div>');
+          list.innerHTML = rows.join('');
+          const cs = getComputedStyle(list);
+          return {
+            clientH: list.clientHeight, scrollH: list.scrollHeight,
+            innerH: window.innerHeight, scrollbarColor: cs.scrollbarColor || ''
+          };
+        });
+        ok('pro file list taller max height',
+          listMetrics.clientH > 520 && listMetrics.clientH >= Math.round(listMetrics.innerH * 0.78)
+          && listMetrics.scrollH > listMetrics.clientH, JSON.stringify(listMetrics));
+        ok('pro file list scrollbar highlighted',
+          /rgb\(7,\s*193,\s*96\)|#07c160/i.test(listMetrics.scrollbarColor), listMetrics.scrollbarColor);
+      }
+
       if (ed === 'lite') {
         const files = [1, 2, 3, 4].map(i => path.join(ROOT, `test/fixtures/invoice-${i}.pdf`));
         await page.setInputFiles('#file-input', files);

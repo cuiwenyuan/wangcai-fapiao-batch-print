@@ -133,6 +133,12 @@ for ed in EDITS:
        and ('id="file-input" multiple accept="%s"' % exts) in s
        and (EDITION_ACCEPT_HINTS[ed] + ' · 单个 ≤%dMB' % mb) in s,
        'expected ' + exts)
+    # 文件列表高度提升 + 醒目的绿色滚动条（列表超高时仍可内部滚动）
+    ok(ed + ' taller file list & prominent scrollbar',
+       'max-height:min(80vh,800px)' in s
+       and 'scrollbar-color:var(--brand) var(--brand-soft)' in s
+       and '.file-list::-webkit-scrollbar-thumb' in s
+       and '.file-list::-webkit-scrollbar{' in s)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 
