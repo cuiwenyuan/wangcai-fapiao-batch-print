@@ -88,6 +88,7 @@ h4{font-size:14px;margin:16px 0 6px;color:var(--brand);font-weight:600}
 .pill.train{background:#eef3fb;color:var(--link)}
 .pill.ride{background:#e8f7ef;color:var(--brand)}
 .pill.cat{background:#f3efff;color:#6b4ea8}
+.pill.suspect{background:#fff1ee;color:var(--red);border:1px solid #f7c8c0}
 .error-list{color:var(--red);font-size:12px;margin-top:8px}
 .error-list div{margin:3px 0;padding-left:14px;position:relative}
 .error-list div:before{content:"!";position:absolute;left:0;color:var(--red);font-weight:700}

@@ -7,15 +7,15 @@
 
 | 验证项 | 方法 | 结果 | 对应阶段/需求 |
 | --- | --- | --- | --- |
-| 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **137/137 通过** | S3 · FR-02/06/07/11/12 |
+| 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **146/146 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **38/38 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
 | 构建产物门禁 | Python `test/verify_build.py` | **80/80 通过** | S4/S7 · NFR 隐私/体积/兼容 |
-| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传与图片 OCR | **25/25 通过** | S4/S7 · Ultra OCR/隐私/交互 |
+| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR 与非发票提示 | **28/28 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
 
-### 1.1 单元测试覆盖点（137 项）
+### 1.1 单元测试覆盖点（146 项）
 - 布局：单元格数量、A4/A5 尺寸、4 合 1 默认 0.90 缩放、非 4 联 0.95 缩放、边界不越界、横竖版、等比缩放居中。
 - 自动裁边 / 动态填充：内容框等比填满单元格的受限制方向且不溢出、相对整页缩放明显放大、居中对齐、整页退化路径、`worthCropping` 阈值判断。
 - 三种填充方式 `fitMode`：cover 系数大于 contain 且不溢出、shrink 系数不大于 contain 且永不放大、小内容框 contain 会放大、默认 contain。
@@ -44,13 +44,13 @@
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 619,309 B | 2,097,152 B | `b0d5a6843c3853ef` |
-| Standard | 650,972 B | 5,242,880 B | `c4f54da063324e6a` |
-| Pro | 651,002 B | 10,485,760 B | `7706848b1f17c43c` |
-| Ultra | 749,716 B | 2,097,152 B | `337155c0dfce2ae0` |
+| Lite | 620,191 B | 2,097,152 B | `03fd35030a4c0a52` |
+| Standard | 654,253 B | 5,242,880 B | `4742c6adb7a1c942` |
+| Pro | 654,283 B | 10,485,760 B | `32603bf12e8257ce` |
+| Ultra | 753,096 B | 2,097,152 B | `aac48f1341b63adb` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
-> 本轮（2026-12-21）按 `v1.0.2026.1221` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.73MiB，连同资源包约 7.49MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
+> 本轮（2026-12-21）按 `v1.0.2026.1221` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.72MiB，连同资源包约 7.51MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
 
 > 注：页面 VI 已按微信小程序 / WeUI 官方视觉语言调整（微信绿 `#07C160`、灰底 `#EDEDED`、系统字体栈、圆角卡片、细分割线），样式位于 `src/ui/style.css`，四档均已重新构建。
 
@@ -129,8 +129,8 @@
 | **多 PDF / 多页合并只有第一页 A4 有内容，后续页空白**（朋友实测，三档均复现） | 6 页 2×2 实测：旧版第 5 格 `y=-365.43`，被画到页面外 | `src/core/layout.js` 的全局行号改为按每张目标纸取模 `r = floor(i/cols) % rows`；补单元与真实 pdf-lib 集成回归，确认第二张复用第一张格位，三档重建通过 |
 | **费用分类仅支持火车票/打车**（用户反馈：加油、通讯、购物等常见票无法归类） | 用户实测 + 源码核对：旧版只有 `isTrain`/`isRide`，其余全落「其他」 | `src/p1/extract.js` 新增统一 `category`/`categoryOf()`/`categoryLabel()`：按火车票→打车→加油→通讯→住宿→购物→餐饮→其他顺序归类，购买方名称不参与判定；界面标签、CSV、Excel 三表、差旅报销单同步；补单元与集成回归 |
 | **加油扫描票与机票电子普票识别不出关键字段**（用户提供两份 PDF 实测） | 加油票文本层乱码且三金额并列，旧版取税前 `185.84`；机票为「标签集中、值集中」版式，旧版销方/购买方/日期为空 | `extract.js` 增加金额回退（优先合计、否则取所有 ¥ 金额最大值）、松散日期与分组标签公司名回退；新增机票类别 `交通-飞机`；文件名兜底提取发票代码/号码与类别（`applyFilenameHints`）；两份真实票本地复验：加油票 `¥210.00 / 2022-02-21 / 59931840 / 031002100711 / 交通-加油`，机票 `¥1217.00 / 2026-11-27 / 销方畅博电子 / 购买方上海华程西南国际旅行社 / 交通-飞机`。真实发票不入库 |
-| **电子发票规范覆盖不足**（用户要求收集国内常见规范并提升识别） | 官方公告（税务总局 2024 年第 11 号、民航 2024 年第 9 号、北京税务 PDF/OFD/XML 解读）+ 源码核对：旧版缺少通行费/货运/医疗/机动车/建筑/不动产/农产品等分类，XML 不兼容命名空间前缀，航空行程单专属字段未抽取 | `extract.js` 扩展字段正则与分类规则；`formats.js` 按 `localName` 兼容 `<d:发票号码>` 并补齐税额/项目/备注/开票人/航空字段；`reimburse.js` 交通费纳入通行费与货运；单元 137/137、集成 38/38、门禁 80/80、E2E 25/25 全通过。OFD 与纯图片扫描票的进一步覆盖见 Ultra 档位与 §4 |
-| **OFD 与纯图片扫描票无法覆盖**（用户要求评估 OCR/OFD 成本后决策） | 成本评估：OFD 字段识别体积很小；OCR 是中英双 core + 语言包的大头，默认 CDN 会破坏 `connect-src 'none'` | 新增独立 Ultra 档位：主 HTML 仅 0.73MiB（pdf.js 按需从包内注入），OCR/OFD 放本地 `.wcfpack`（7.12MB，v2 gzip）；OFD 字段识别 + 图片兜底 OCR，OCR 不写缓存、不联网；不提供 OFD 用户可见打印拼版。浏览器 E2E 已上传资源包并完成图片与扫描 PDF OCR，识别文本与 OCR 标记均正确，见 §1/§4 |
+| **电子发票规范覆盖不足**（用户要求收集国内常见规范并提升识别） | 官方公告（税务总局 2024 年第 11 号、民航 2024 年第 9 号、北京税务 PDF/OFD/XML 解读）+ 源码核对：旧版缺少通行费/货运/医疗/机动车/建筑/不动产/农产品等分类，XML 不兼容命名空间前缀，航空行程单专属字段未抽取 | `extract.js` 扩展字段正则与分类规则；`formats.js` 按 `localName` 兼容 `<d:发票号码>` 并补齐税额/项目/备注/开票人/航空字段；`reimburse.js` 交通费纳入通行费与货运；单元 146/146、集成 38/38、门禁 80/80、E2E 28/28 全通过。OFD 与纯图片扫描票的进一步覆盖见 Ultra 档位与 §4 |
+| **OFD 与纯图片扫描票无法覆盖**（用户要求评估 OCR/OFD 成本后决策） | 成本评估：OFD 字段识别体积很小；OCR 是中英双 core + 语言包的大头，默认 CDN 会破坏 `connect-src 'none'` | 新增独立 Ultra 档位：主 HTML 仅 0.72MiB（pdf.js 按需从包内注入），OCR/OFD 放本地 `.wcfpack`（7.12MB，v2 gzip）；OFD 字段识别 + 图片兜底 OCR，OCR 不写缓存、不联网；不提供 OFD 用户可见打印拼版。浏览器 E2E 已上传资源包并完成图片与扫描 PDF OCR，识别文本与 OCR 标记均正确，见 §1/§4 |
 | **顶部标签文字冗余、排版两列过高、预览不在首屏**（用户反馈） | 用户截图 + 浏览器实测 | `shell.html` kicker 精简为仅版本类型（如「Standard 标准版」）；`style.css` 排版区由 2 列改 3 列（≤900px 回退 2 列、≤760px 单列），设置区高度约 670→460px，预览区进入首屏；iframe 高度 480→520px。浏览器截图确认三列与首屏预览 |
 | **预览区需显式打印/设置入口**（用户要求） | 用户截图 + 浏览器实测 | `shell.html` 预览头部新增「打印」「打印设置」按钮 + 绿色推荐设置条（页眉页脚关闭 / 缩放实际大小 100%），`app.js` 绑定：打印复用拼版结果、打印设置切换提示条。CDP 实测两按钮在可访问树中、点击后提示条由 hidden 变可见。注：iframe 内为浏览器原生 PDF 查看器，其工具栏与打印对话框默认值由浏览器控制，网页无法强制，故以应用内显式提示呈现 |
 | **隐私条两个计数样式不一致、自检入口不明显**（用户截图反馈） | 用户截图 + 浏览器 CDP 计算样式实测 | `shell.html` 给「票据落盘写入」数字加 `ok-num`，`privacy.js` 渲染时按零/非零同步 `ok-num`/`bad-num`；「隐私自检」由链接改为 `.pill-btn` 胶囊按钮（绿边白底绿字）。CDP 实测两数字计算样式完全一致（rgb(7,193,96)/15px/600），自检按钮为 1px 绿边 + 999px 圆角 + pointer |
@@ -149,7 +149,8 @@
 | **企业授权证书生成器**（用户开工：企业订单半自动出证，替代「1 个工作日人工」） | 用户需求 | 新增 `docs/tools/license-cert.html`（单文件 539KB、pdf-lib 内联、本地打开零联网，与产品同隐私哲学）：表单录入企业全称/信用代码/档位/编号/日期 → canvas 实时渲染 A4 横版证书（绿色双线边框、授权主体与信用代码、档位绿色高亮、已授权徽章、签章处留白）→ 生成并下载证书 PDF（canvas→PNG→pdf-lib 嵌入，规避 WinAnsi 中文问题）；证书编号自动生成（WCF-{档位}-{日期}-{随机}），一键复制授权信息文本粘贴到爱发电发货/留言。CDP 实测：PDF 1 页 841.9×595.3pt、126KB、字段联动正确；版式两处压框瑕疵已修正 |
 | **Ultra 导入图片识别报错**（用户手动实测：`importScripts` 加载 `blob:null/...` 失败） | 用户截图 + Edge E2E 复现：Tesseract worker/core 在 `file://` opaque origin 下二次 Blob 加载失败；修复后又因 tesseract.js 5.1.1 `initialize()` 误把语言对象的二进制 `data` 当语言名，Worker 打印 `Error opening data file ./31,139,...` 并卡住 | `src/p1/ocr.js`：core wrapper 内嵌到 Worker 脚本顶部并暴露全局 `TesseractCore`，`workerBlobURL:false`，运行时把 Worker 初始化语言名映射由 `data` 改为 `code`；补 `PSM 6` 与保留词间空格。E2E 直接识别输出 `INVOICE 123.45`，导入后文件列表出现 OCR 标记且错误列表无 OCR 错误 |
 | **Ultra 看不到标准版/Pro 版里的财务交付面板**（用户反馈） | Ultra `extra_html` 只有 OCR 面板，缺少 `#btn-csv` / `#btn-excel` 等财务交付控件 | `build.pl` 的 Ultra `extra_html` 补齐「财务交付（Ultra）」整块（CSV、财务三表 Excel、排序、报销单模板与生成按钮），OCR 面板保留；E2E 断言 `ultra finance panel present` 通过 |
-| **浏览器自动化环境不可用**（IDE 内置浏览器不支持 `file://`，本机未安装 Playwright CLI/浏览器） | IDE 浏览器与 CDP 限制；E2E 原脚本依赖全局 `playwright-core` | 在忽略目录 `.build/tools` 安装 `playwright-core@0.1.27`，`test/run_e2e.js` 自动从该目录加载模块并驱动系统 Edge `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`；四档 `file://` 页面均可真实交互，E2E 25/25 通过 |
+| **浏览器自动化环境不可用**（IDE 内置浏览器不支持 `file://`，本机未安装 Playwright CLI/浏览器） | IDE 浏览器与 CDP 限制；E2E 原脚本依赖全局 `playwright-core` | 在忽略目录 `.build/tools` 安装 `playwright-core@0.1.27`，`test/run_e2e.js` 自动从该目录加载模块并驱动系统 Edge `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`；四档 `file://` 页面均可真实交互，E2E 28/28 通过 |
+| **非发票文件无提示、被当作空字段发票入账**（用户提问：能否识别非发票） | 代码审查：`importer.js` 只校验扩展名/大小；`extract.js` 对任意文本都返回字段结构，Ultra 仅做 OCR 不做票据判定 | 新增 `WCF.Extract.assess(rec, text, name)`：基于票据标题、发票号码/代码、价税合计、开票日期、销购方、统一社会信用代码、结构化票据等强特征给出 `invoice / suspect / unknown` 判定；文件名仅作弱线索、身份证号不误算信用代码。命中 0 项强特征时标「疑似非发票」并在错误区提示，**不阻断导入**，文件仍保留可手动删除或继续拼版导出；Lite 无识别能力不启用。单测 9 项 + Ultra E2E（导入 MEETING MINUTES 图片）验证标记与保留行为 |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 
@@ -157,7 +158,7 @@
 
 | 验证项 | 状态 | 说明 |
 | --- | --- | --- |
-| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，25/25 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR 与扫描 PDF OCR；外发计数全程保持 0。 |
+| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，28/28 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR 与非发票特征提示；外发计数全程保持 0。 |
 | 真实 100/300 张拼版性能测试 | **未执行** | 需在真实浏览器中运行 W1~W16 S5 阶段计时；性能基准机与测试集已在 DEV_PLAN §5 定义。本次仅用 100 条 UI 行验证了布局稳定性，未测拼版耗时。 |
 | 「所有发票都能识别」的全量验证 | **未执行/不适用** | 不联网验真；Ultra 已具备本地 OCR/OFD 字段识别，但仍需代表性样本集才能承诺覆盖。当前能力边界是「可提取文本层的 PDF + 常见数电票 XML + Ultra 的本地 OCR/OFD 字段识别」 |
 | Ultra 真实资源包上传与 OCR 初始化 E2E | **已执行，通过** | IDE 内置浏览器仍禁止 `file://` 且 CDP 禁止 `DOM.setFileInputFiles`；改为本地安装 playwright-core 并驱动系统 Edge，已真实上传 7.12MB `.wcfpack`，图片与扫描 PDF 均 OCR 输出 `INVOICE 123.45`，列表出现 OCR 标记，无 OCR 错误、无外发。 |
@@ -180,7 +181,7 @@
 ```bash
 perl build.pl                                                       # 构建
 py -3 test/verify_build.py                                          # 门禁校验（80 项）
-.build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（137 项）
+.build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（146 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（38 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）
 ```

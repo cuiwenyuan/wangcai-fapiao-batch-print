@@ -55,6 +55,7 @@
       if (cat && cat !== '交通-铁路' && cat !== '交通-打车')
         pills += '<span class="pill cat">' + WCF.escapeHtml(cat) + '</span>';
       if (f.flag && f.flag.duplicate) pills += '<span class="pill dup">重复</span>';
+      if (f.suspect) pills += '<span class="pill suspect">疑似非发票</span>';
       var amt = f.record && f.record.amount != null ? ' · ¥' + f.record.amount.toFixed(2) : '';
       row.innerHTML = '<span>' + WCF.escapeHtml(f.name) + pills + '</span>' +
         '<span class="meta">' + WCF.fmtSize(f.size) + amt +
@@ -114,9 +115,23 @@
     setStatus('正在识别 ' + added.length + ' 个文件…');
     await extractFiles(added, e);
     if (e !== epoch) return;
+    assessBatch(added);
     recomputeDuplicates();
     renderList();
     setStatus(files.length + ' 个文件已就绪');
+  }
+
+  /* 提示不阻断：标记「疑似非发票」，文件仍保留在清单中，可手动删除或继续拼版/导出 */
+  function assessBatch(list) {
+    if (!WCF.FEATURES.extract || !WCF.Extract || !WCF.Extract.assess) return;
+    list.forEach(function (f) {
+      var a = WCF.Extract.assess(f.record, f.text, f.name);
+      f.assessment = a;
+      f.suspect = a.status === 'suspect';
+      if (f.suspect) {
+        addError(f.name + '：未检测到发票特征，疑似非发票（已保留，可手动删除或继续拼版）');
+      }
+    });
   }
 
   /* Ultra：把 OCR/OFD 文本复用现有字段解析与分类逻辑 */
@@ -136,6 +151,7 @@
       if (e !== epoch) return;
       var f = list[i];
       var lower = (f.name || '').toLowerCase();
+      f.text = '';
       if (/\.ofd$/.test(lower)) {
         if (WCF.FEATURES.ofd && WCF.OFD) {
           try {
@@ -146,6 +162,7 @@
               if (!WCF.OCR || !WCF.OCR.isReady()) throw new Error('图片型 OFD 需要先加载本地 OCR 资源包');
               ofdText = await WCF.OCR.recognizeImages(ofd.imageBytes);
             }
+            f.text = ofdText;
             if (ofdText) f.record = await recordFromOcrText(ofdText, f, ofd.pageCount);
             else {
               f.record.ofdOnly = true;
@@ -165,6 +182,7 @@
           var rec = WCF.Formats.xmlToRecord(text);
           rec.name = f.name; rec.size = f.size; rec.pageCount = 1;
           f.record = rec;
+          f.text = text;
         } catch (e) {
           addError(f.name + '：XML 解析失败 ' + ((e && e.message) || e));
         }
@@ -174,6 +192,7 @@
           try {
             var mime = /\.png$/.test(lower) ? 'image/png' : /\.jpe?g$/.test(lower) ? 'image/jpeg' : /\.webp$/.test(lower) ? 'image/webp' : 'image/heic';
             var imgText = await WCF.OCR.recognizeImageBytes(f.bytes, mime);
+            f.text = imgText;
             f.record = await recordFromOcrText(imgText, f, 1);
           } catch (e) { addError(f.name + '：图片 OCR 失败 ' + ((e && e.message) || e)); }
         }
@@ -186,6 +205,7 @@
               try { pdfText = await WCF.OCR.recognizePdf(f.bytes); }
               catch (err) { addError(f.name + '：扫描 PDF OCR 失败 ' + ((err && err.message) || err)); }
             }
+            f.text = pdfText || '';
             if (pdfText) {
               var rec2 = WCF.Extract.parseText(pdfText);
               if (WCF.Extract.applyFilenameHints) WCF.Extract.applyFilenameHints(rec2, f.name);

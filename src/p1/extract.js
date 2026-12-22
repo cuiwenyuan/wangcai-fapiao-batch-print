@@ -247,9 +247,54 @@
     return out;
   }
 
+  /* 发票特征评估：区分「发票 / 疑似非发票 / 无法判定」，只提示不阻断。
+     必须基于文本中的强特征（标题、号码、价税合计、开票日期、销购方、信用代码），
+     避免把 ¥ 金额或普通日期误当作发票证据；文件名仅作弱线索，不单独定罪。 */
+  function assess(rec, text, name) {
+    rec = rec || {};
+    var s = stripCjkSpaces(String(text || ''));
+    var base = String(name || '');
+    var reasons = [];
+    if (s.trim().length < 8) {
+      return { status: 'unknown', isInvoice: null, confidence: 0,
+        reasons: ['无可识别文本'], weak: [] };
+    }
+    var inText = function (v) { return v != null && s.indexOf(String(v)) >= 0; };
+    if (/发票|电子客票|行程单|旅客运输服务|铁路旅客运输|网约车/i.test(s)) reasons.push('票据标题');
+    if (rec.number && inText(rec.number)) reasons.push('发票号码');
+    if (rec.code && inText(rec.code)) reasons.push('发票代码');
+    if (rec.amount != null && /价税合计|合计金额|小写|税额|票价/.test(s)) reasons.push('合计金额');
+    if (rec.date && /开票日期|开票时间|开具日期/.test(s)) reasons.push('开票日期');
+    if (rec.seller || rec.buyer) reasons.push('销方/购买方');
+    var isIdNumber = /(?:公民身份号码|身份证号?|身份号码)[：:\s]*\d{17}[\dXx]/i.test(s);
+    if (!isIdNumber && /[0-9A-HJ-NPQRTUWXY]{18}/.test(s)) reasons.push('统一社会信用代码');
+    if (rec.source === 'xml' || rec.source === 'ofd') reasons.push('结构化票据');
+
+    var weak = [];
+    if (/发票|电子客票|行程单|invoice|fapiao/i.test(base)) weak.push('文件名含票据字样');
+    if (/\d{20}/.test(base) || /_\d{8}_/.test(base)) weak.push('文件名含票号模式');
+
+    var n = reasons.length;
+    var status, isInvoice, confidence;
+    if (n >= 2) {
+      status = 'invoice'; isInvoice = true;
+      confidence = n >= 4 ? 95 : (n === 3 ? 85 : 70);
+    } else if (n === 1) {
+      status = 'unknown'; isInvoice = null;
+      confidence = weak.length ? 55 : 40;
+    } else {
+      status = weak.length ? 'unknown' : 'suspect';
+      isInvoice = status === 'suspect' ? false : null;
+      confidence = weak.length ? 30 : 0;
+    }
+    return { status: status, isInvoice: isInvoice, confidence: confidence,
+      reasons: reasons, weak: weak };
+  }
+
   WCF.Extract = {
     parseText: parseText, PATTERNS: PATTERNS, CATEGORIES: CATEGORIES,
     categoryOf: categoryOf, categoryLabel: categoryLabel,
-    categoryFromText: categoryFromText, applyFilenameHints: applyFilenameHints
+    categoryFromText: categoryFromText, applyFilenameHints: applyFilenameHints,
+    assess: assess
   };
 })(typeof window !== 'undefined' ? window : globalThis);

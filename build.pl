@@ -123,7 +123,7 @@ HTML
     <input type="file" id="ocr-pack-input" accept=".wcfpack" hidden>
     <span id="ocr-pack-status" class="hint">未加载 · 资源包本地读入，不联网</span>
   </div>
-  <p class="hint">Ultra：OFD 字段识别；图片型 OFD、图片发票与无文本层 PDF 在加载资源包后走本地 OCR。OCR 不写缓存、不联网；打印仍请从税务系统另存官方 PDF。</p>
+  <p class="hint">Ultra：OFD 字段识别；图片型 OFD、图片发票与无文本层 PDF 在加载资源包后走本地 OCR。OCR 不写缓存、不联网；未检测到发票特征时标记「疑似非发票」并提示，文件仍保留可手动删除；打印仍请从税务系统另存官方 PDF。</p>
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js

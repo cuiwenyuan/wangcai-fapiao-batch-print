@@ -280,6 +280,32 @@ ok('xml tax', xr.tax === 68.89, '' + xr.tax);
 ok('xml flight number', xr.flight === '9C8929', xr.flight);
 ok('xml category flight', xr.category === '交通-飞机', xr.category);
 
+// ---------- 发票特征评估（提示不阻断） ----------
+function assessText(text, name) {
+  return WCF.Extract.assess(WCF.Extract.parseText(text), text, name);
+}
+const invText = '增值税电子普通发票 价税合计 ¥1,234.56 发票号码 12345678 开票日期 2026-01-15 销售方名称：某某科技';
+const invAssess = assessText(invText, 'a.pdf');
+ok('assess real invoice', invAssess.status === 'invoice' && invAssess.isInvoice === true, JSON.stringify(invAssess));
+const trainAssess = assessText('铁路电子客票 乘车人 张三 车次 G101 行程 北京南-上海虹桥 票价 ¥553.00', 'train.pdf');
+ok('assess train ticket', trainAssess.status === 'invoice', JSON.stringify(trainAssess));
+const rideAssess = assessText('电子发票（普通发票） 旅客运输服务 开票日期: 2026年12月15日 名称： 北京滴滴出行科技有限公司 价税合计 （ 小 写 ） 20.70', 'didi.pdf');
+ok('assess ride invoice', rideAssess.status === 'invoice', JSON.stringify(rideAssess));
+const minutes = '会议纪要：讨论下一季度计划，参会人员张三、李四，预算 ¥1000.00，日期 2026-12-21';
+const minutesAssess = assessText(minutes, 'minutes.pdf');
+ok('assess non-invoice minutes as suspect', minutesAssess.status === 'suspect' && minutesAssess.isInvoice === false, JSON.stringify(minutesAssess));
+const idCard = '居民身份证 张三 1990年1月1日 住址 北京市朝阳区建国路88号 公民身份号码 110101199001011234';
+ok('assess non-invoice ID card as suspect', assessText(idCard, 'id.png').status === 'suspect');
+ok('assess empty text unknown', assessText('', 'photo.png').status === 'unknown');
+const garbled = '2022  02  21 587/0+--<02/2+4>4*2>21+--/7 7*1462*4/>24682485060-87/>6 913101146810184161 ¥185.84 ¥24.16 ¥210.00 91310000834486035U';
+const garbledRec = WCF.Extract.applyFilenameHints(WCF.Extract.parseText(garbled), '加油.031002100711_59931840.pdf');
+const garbledAssess = WCF.Extract.assess(garbledRec, garbled, '加油.031002100711_59931840.pdf');
+ok('assess garbled scan not falsely suspect', garbledAssess.status !== 'suspect', JSON.stringify(garbledAssess));
+ok('assess filename-only hint not falsely invoice', assessText(minutes, '发票-会议纪要.pdf').status === 'unknown');
+const xmlRec = WCF.Formats.xmlToRecord(xmlSample);
+xmlRec.source = 'xml';
+ok('assess structured XML invoice', WCF.Extract.assess(xmlRec, xmlSample, 'a.xml').status === 'invoice');
+
 // ---------- Dedup ----------
 const recs = [{ number: 'A1', amount: 10 }, { number: 'A2', amount: 20 }, { number: 'A1', amount: 10 }];
 const fl = WCF.Dedup.markDuplicates(recs);

@@ -27,7 +27,7 @@ perl build.pl
 | `wangcai-fapiao-batch-print-lite.html` | Lite 轻量版 | < 2MB | PDF 拼版（2/3/4/6/10 合 1 + 自定义行列）、裁剪线/编号、打印/下载、CSP + 隐私自检 |
 | `wangcai-fapiao-batch-print-standard.html` | Standard 标准版 | < 5MB | Lite + 信息提取（含火车票字段）、查重、报销单、CSV/财务三表、数电票 XML/OFD/图片 |
 | `wangcai-fapiao-batch-print-pro.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、完整财务交付；OFD 走页面图像路线 |
-| `wangcai-fapiao-batch-print-ultra.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件/单批上限最高 |
+| `wangcai-fapiao-batch-print-ultra.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD）+ 「疑似非发票」特征提示（不阻断），零联网、零缓存；单文件/单批上限最高 |
 
 > 实际体积：Lite ≈ 0.59MB，Standard ≈ 0.62MB，Pro ≈ 0.62MB，Ultra 主 HTML ≈ 0.73MB + `wcf-ocr-pack.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
 

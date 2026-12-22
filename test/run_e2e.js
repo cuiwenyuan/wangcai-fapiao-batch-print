@@ -128,6 +128,32 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         }, pdfBase64);
         console.log('SCANNED PDF OCR TEXT:', JSON.stringify(scannedText));
         ok('ultra scanned pdf OCR text', /123\.45/.test(scannedText), scannedText);
+
+        // 非发票图片：提示「疑似非发票」但不阻断，文件仍保留可拼版
+        const nonInvoiceB64 = await page.evaluate(() => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 900; canvas.height = 260;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#000000'; ctx.font = 'bold 42px sans-serif';
+          ctx.fillText('MEETING MINUTES', 40, 80);
+          ctx.font = '28px sans-serif';
+          ctx.fillText('Agenda: Q3 planning and budget review', 40, 150);
+          ctx.fillText('Attendees: Zhang San, Li Si', 40, 210);
+          return canvas.toDataURL('image/png').split(',')[1];
+        });
+        const nonInvoiceImg = path.join(ROOT, '.build/ocr-non-invoice.png');
+        fs.writeFileSync(nonInvoiceImg, Buffer.from(nonInvoiceB64, 'base64'));
+        const countBefore = await page.locator('#file-count').textContent();
+        await page.setInputFiles('#file-input', nonInvoiceImg);
+        await page.waitForTimeout(15000);
+        const countAfter = await page.locator('#file-count').textContent();
+        ok('ultra non-invoice retained', Number(countAfter) === Number(countBefore) + 1,
+          countBefore + ' -> ' + countAfter);
+        const listAfter = await page.locator('#file-list').textContent();
+        ok('ultra non-invoice flagged', /疑似非发票/.test(listAfter), listAfter);
+        const errAfter = await page.locator('#error-list').textContent();
+        ok('ultra non-invoice warning shown', /疑似非发票/.test(errAfter), errAfter);
         const outboundAfterOcr = await page.locator('#wcf-outbound-count').textContent();
         ok('ultra outbound=0 after OCR', outboundAfterOcr.trim() === '0', outboundAfterOcr);
       }
