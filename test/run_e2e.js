@@ -72,6 +72,35 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         await page.waitForFunction(() => /已自动排除/.test(document.getElementById('error-list').textContent), null, { timeout: 10000 });
         ok('standard auto filter excludes pdf', (await page.locator('#file-count').textContent()).trim() === '0');
 
+        // 选择文件夹：先按后缀过滤（txt/xlsx 不入清单，汇总一次），再对内容判断；
+        // Standard 无 OCR，图片只能保留并标「图片·未校验」
+        await page.click('#btn-clear');
+        const folder = path.join(ROOT, '.build/folder-filter-test');
+        fs.mkdirSync(folder, { recursive: true });
+        for (const old of fs.readdirSync(folder)) fs.rmSync(path.join(folder, old), { recursive: true, force: true });
+        fs.copyFileSync(path.join(ROOT, 'test/fixtures/invoice-1.pdf'), path.join(folder, 'invoice-1.pdf'));
+        fs.writeFileSync(path.join(folder, 'note.txt'), 'todo');
+        fs.writeFileSync(path.join(folder, 'sheet.xlsx'), 'x');
+        const folderPngB64 = await page.evaluate(() => {
+          const c = document.createElement('canvas'); c.width = 120; c.height = 80;
+          const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.fillStyle = '#000'; ctx.font = '14px sans-serif'; ctx.fillText('random photo', 6, 40);
+          return c.toDataURL('image/png').split(',')[1];
+        });
+        fs.writeFileSync(path.join(folder, 'photo.png'), Buffer.from(folderPngB64, 'base64'));
+        await page.setInputFiles('#folder-input', folder);
+        await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        const folderCount = (await page.locator('#file-count').textContent()).trim();
+        ok('standard folder pre-filters by extension', folderCount === '2', folderCount);
+        const folderErr = await page.locator('#error-list').textContent();
+        ok('standard folder skip summary once',
+          /已按后缀过滤 2 个不支持的文件/.test(folderErr) && /\.txt×1/.test(folderErr) && /\.xlsx×1/.test(folderErr), folderErr);
+        const folderList = await page.locator('#file-list').textContent();
+        ok('standard folder image tolerated unverified',
+          /photo\.png/.test(folderList) && /图片·未校验/.test(folderList) && !/疑似非发票/.test(folderList), folderList);
+        ok('standard folder pdf accepted', /invoice-1\.pdf/.test(folderList), folderList);
+        await page.click('#btn-clear');
+
         // 报销单：仅下载 PDF（仅报销单）→ 结果条就地反馈；生成并预览合并包 → 下载合并 / 仅报销单
         await page.uncheck('#autoFilter');
         await page.setInputFiles('#file-input', path.join(ROOT, 'test/fixtures/invoice-1.pdf'));

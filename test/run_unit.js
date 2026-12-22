@@ -413,6 +413,56 @@ handlers['change'].call({ files: [{ name: 'a.pdf', size: 10 }, { name: 'b.pdf', 
 ok('importer batch trimmed to cap', !!acceptedBatch && acceptedBatch.length === 1, acceptedBatch ? String(acceptedBatch.length) : 'null');
 ok('importer batch message', /单批 2 个上限/.test(errList.join('\n')), errList.join('|'));
 
+// ---------- 文件夹导入：先按后缀白名单过滤，再进入内容识别 ----------
+const savedAccept = WCF.ACCEPT;
+const folderH = {}, inputH = {};
+const fakeFolderEl = { addEventListener: function (t, fn) { folderH[t] = fn; } };
+const fakeInputEl = { addEventListener: function (t, fn) { inputH[t] = fn; } };
+let folderBatch = null, folderErrs = [];
+WCF.LIMITS = { maxFileBytes: 1024 * 1024, maxFileMB: 1, maxFiles: 50 };
+WCF.ACCEPT = ['pdf']; // Lite：仅 PDF
+WCF.Importer.attach({
+  input: fakeInputEl, folderInput: fakeFolderEl,
+  onFiles: function (a) { folderBatch = a; },
+  onError: function (m) { folderErrs.push(m); },
+  getCount: function () { return 0; }
+});
+folderH['change'].call({ files: [
+  { name: 'a.pdf', size: 10 }, { name: 'B.PDF', size: 10 },
+  { name: 'photo.png', size: 10 }, { name: 'doc.docx', size: 10 },
+  { name: 'notes.txt', size: 10 }, { name: 'book.xlsx', size: 10 }
+]});
+ok('folder lite only allowed ext accepted',
+  !!folderBatch && folderBatch.map(function (f) { return f.name; }).join(',') === 'a.pdf,B.PDF',
+  folderBatch ? folderBatch.map(function (f) { return f.name; }).join(',') : 'null');
+ok('folder unsupported ext summarized once',
+  folderErrs.length === 1 && /已按后缀过滤 4 个不支持的文件/.test(folderErrs[0])
+  && /\.png×1/.test(folderErrs[0]) && /\.docx×1/.test(folderErrs[0])
+  && /\.txt×1/.test(folderErrs[0]) && /\.xlsx×1/.test(folderErrs[0]),
+  folderErrs.join('|'));
+// Standard：图片后缀通过（无 OCR 仅保留不判）；HEIC/文档在文件夹入口即被过滤
+folderBatch = null; folderErrs = [];
+WCF.ACCEPT = ['pdf', 'ofd', 'xml', 'jpg', 'jpeg', 'png', 'webp'];
+folderH['change'].call({ files: [
+  { name: 'p.jpg', size: 10 }, { name: 'q.webp', size: 10 },
+  { name: 'r.heic', size: 10 }, { name: 's.doc', size: 10 }
+]});
+ok('folder standard keeps images filters heic',
+  !!folderBatch && folderBatch.map(function (f) { return f.name; }).join(',') === 'p.jpg,q.webp',
+  folderBatch ? folderBatch.map(function (f) { return f.name; }).join(',') : 'null');
+ok('folder standard summary lists filtered ext',
+  folderErrs.length === 1 && /已按后缀过滤 2 个不支持的文件/.test(folderErrs[0])
+  && /\.heic×1/.test(folderErrs[0]) && /\.doc×1/.test(folderErrs[0]),
+  folderErrs.join('|'));
+// 单文件选择入口：不支持后缀仍逐项明确提示
+folderBatch = null; folderErrs = [];
+WCF.ACCEPT = ['pdf'];
+inputH['change'].call({ files: [{ name: 'note.txt', size: 10 }] });
+ok('single unsupported ext keeps explicit error',
+  folderErrs.length === 1 && /note\.txt：不支持的格式：\.txt/.test(folderErrs[0]),
+  folderErrs.join('|'));
+WCF.ACCEPT = savedAccept;
+
 // ---------- Ultra：OFD 字段识别与本地 OCR 资源包 ----------
 function makeStoredZip(entries) {
   const chunks = [];

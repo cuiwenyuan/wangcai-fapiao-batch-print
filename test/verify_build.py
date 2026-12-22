@@ -8,6 +8,19 @@ EDITS = ['lite', 'standard', 'pro', 'ultra']
 LIMITS = {'lite': 2*1024*1024, 'standard': 5*1024*1024, 'pro': 10*1024*1024, 'ultra': 2*1024*1024}
 # 版本限制（单文件 MB / 单批份数）：与 build.pl %EDITIONS 的 limits 保持一致
 EDITION_LIMITS = {'lite': (2, 20), 'standard': (10, 100), 'pro': (25, 300), 'ultra': (50, 500)}
+# 各档允许的导入后缀（与 build.pl 的 accept 一致）：文件夹导入与文件选择均据此先行过滤
+EDITION_EXTS = {
+    'lite': '.pdf',
+    'standard': '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp',
+    'pro': '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
+    'ultra': '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
+}
+EDITION_ACCEPT_HINTS = {
+    'lite': '支持数电发票 PDF',
+    'standard': '支持 PDF / OFD / XML / PNG / JPG / WebP',
+    'pro': '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC',
+    'ultra': '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC · 图片/扫描件可本地 OCR',
+}
 # 版本标价（与落地页 / build.pl 的 price 保持一致）：页脚版本名后的括号内容
 EDITION_PRICES = {
     'lite': '个人 ¥1 限时 / 企业 ¥99',
@@ -45,7 +58,7 @@ for ed in EDITS:
 
     # 1. 模板占位符全部替换（仅匹配 {var} / /*...*/ / <!--...--> 形式，排除运行时变量 global.__WCF_FEATURES__）
     # __WCF_ALLOWED_EXTS__ 是运行时注入变量，不是模板占位符，故意不纳入此处检查
-    leftover = re.findall(r'__WCF_(?:EDITION|PRICE|VERSION|ACCEPT|CSS|JS|EXTRA_PANELS|MAXMB|MAXFILES)__|/\*__WCF_CSS__\*/|/\*__WCF_JS__\*/|<!--__WCF_EXTRA_PANELS__-->|<!--__WCF_FILTER_CONTROL__-->', s)
+    leftover = re.findall(r'__WCF_(?:EDITION|PRICE|VERSION|ACCEPT|ACCEPT_HINT|CSS|JS|EXTRA_PANELS|MAXMB|MAXFILES)__|/\*__WCF_CSS__\*/|/\*__WCF_JS__\*/|<!--__WCF_EXTRA_PANELS__-->|<!--__WCF_FILTER_CONTROL__-->', s)
     ok(ed + ' no template placeholders', not leftover, str(leftover[:5]))
 
     # 2. CSP connect-src 'none'
@@ -114,6 +127,12 @@ for ed in EDITS:
        and ('"maxFiles":%d' % files) in s
        and ('单个 ≤%dMB · 单批 ≤%d 个' % (mb, files)) in s,
        'expected %dMB/%d files' % (mb, files))
+    exts = EDITION_EXTS[ed]
+    ok(ed + ' edition extensions & hint',
+       ('window.__WCF_ALLOWED_EXTS__="%s"' % exts) in s
+       and ('id="file-input" multiple accept="%s"' % exts) in s
+       and (EDITION_ACCEPT_HINTS[ed] + ' · 单个 ≤%dMB' % mb) in s,
+       'expected ' + exts)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 

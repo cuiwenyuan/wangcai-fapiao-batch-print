@@ -49,6 +49,7 @@ my %EDITIONS = (
         label => 'Lite 轻量版',
         price => '个人 ¥1 限时 / 企业 ¥99',
         accept => '.pdf',
+        accept_hint => '支持数电发票 PDF',
         features => { extract => 0, formats => 0, pro => 0 },
         limits => { mb => 2, files => 20 },
         steps => { import => 1, layout => 2, preview => 3 },
@@ -61,6 +62,7 @@ my %EDITIONS = (
         label => 'Standard 标准版',
         price => '个人 ¥29 / 企业 ¥199',
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp',
+        accept_hint => '支持 PDF / OFD / XML / PNG / JPG / WebP',
         features => { extract => 1, formats => 1, pro => 0 },
         limits => { mb => 10, files => 100 },
         steps => { import => 1, layout => 2, preview => 3, finance => 4 },
@@ -97,6 +99,7 @@ HTML
         label => 'Pro 完整版',
         price => '个人 ¥49 / 企业 ¥299',
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
+        accept_hint => '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC',
         features => { extract => 1, formats => 1, pro => 1 },
         limits => { mb => 25, files => 300 },
         steps => { import => 1, layout => 2, preview => 3, finance => 4 },
@@ -133,6 +136,7 @@ HTML
         label => 'Ultra OCR版',
         price => '个人 / 企业 咨询购买',
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
+        accept_hint => '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC · 图片/扫描件可本地 OCR',
         features => { extract => 1, formats => 1, pro => 1, ofd => 1, ocr => 1 },
         limits => { mb => 50, files => 500 },
         steps => { ocr => 1, import => 2, layout => 3, preview => 4, finance => 5 },
@@ -216,6 +220,7 @@ for my $ed (qw(lite standard pro ultra)) {
     $html =~ s/__WCF_PRICE__/$e->{price}/g;
     $html =~ s/__WCF_VERSION__/$VER/g;
     $html =~ s/__WCF_ACCEPT__/$e->{accept}/g;
+    $html =~ s/__WCF_ACCEPT_HINT__/$e->{accept_hint}/g;
     $html =~ s/__WCF_MAXMB__/$e->{limits}{mb}/g;
     $html =~ s/__WCF_MAXFILES__/$e->{limits}{files}/g;
     for my $k (qw(import layout preview finance ocr)) {

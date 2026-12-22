@@ -84,8 +84,9 @@
       if (f.record && f.record.isTrain) pills += '<span class="pill train">火车票</span>';
       else if (f.record && f.record.isRide) pills += '<span class="pill ride">打车</span>';
       if (f.record && f.record.source === 'ocr') pills += '<span class="pill cat">OCR</span>';
+      if (f.record && f.record.imageOnly) pills += '<span class="pill cat" title="该版本无 OCR，图片仅转 PDF 拼版，未校验票面内容">图片·未校验</span>';
       var cat = WCF.Extract && WCF.Extract.categoryOf ? WCF.Extract.categoryOf(f.record) : null;
-      if (cat && cat !== '交通-铁路' && cat !== '交通-打车')
+      if (!(f.record && f.record.imageOnly) && cat && cat !== '交通-铁路' && cat !== '交通-打车')
         pills += '<span class="pill cat">' + WCF.escapeHtml(cat) + '</span>';
       if (f.flag && f.flag.duplicate) pills += '<span class="pill dup">重复</span>';
       if (f.suspect) pills += '<span class="pill suspect">疑似非发票</span>';
@@ -250,19 +251,25 @@
         } catch (e) {
           addError(f.name + '：XML 解析失败 ' + ((e && e.message) || e));
         }
-      } else if (/\.(png|jpe?g|webp|heic)$/.test(lower) && WCF.FEATURES.ocr && WCF.OCR) {
-        if (!WCF.OCR.isReady()) {
-          f.record.noText = true;
-          f.skipAssess = true; /* 未识别不能推断「非发票」 */
-          addError(f.name + '：图片 OCR 需要先加载本地 OCR 资源包');
-        }
-        else {
-          try {
-            var mime = /\.png$/.test(lower) ? 'image/png' : /\.jpe?g$/.test(lower) ? 'image/jpeg' : /\.webp$/.test(lower) ? 'image/webp' : 'image/heic';
-            var imgText = await WCF.OCR.recognizeImageBytes(f.bytes, mime);
-            f.text = imgText;
-            f.record = await recordFromOcrText(imgText, f, 1);
-          } catch (e) { addError(f.name + '：图片 OCR 失败 ' + ((e && e.message) || e)); }
+      } else if (/\.(png|jpe?g|webp|heic)$/.test(lower)) {
+        if (WCF.FEATURES.ocr && WCF.OCR) {
+          if (!WCF.OCR.isReady()) {
+            f.record.noText = true;
+            f.skipAssess = true; /* 未识别不能推断「非发票」 */
+            addError(f.name + '：图片 OCR 需要先加载本地 OCR 资源包');
+          }
+          else {
+            try {
+              var mime = /\.png$/.test(lower) ? 'image/png' : /\.jpe?g$/.test(lower) ? 'image/jpeg' : /\.webp$/.test(lower) ? 'image/webp' : 'image/heic';
+              var imgText = await WCF.OCR.recognizeImageBytes(f.bytes, mime);
+              f.text = imgText;
+              f.record = await recordFromOcrText(imgText, f, 1);
+            } catch (e) { addError(f.name + '：图片 OCR 失败 ' + ((e && e.message) || e)); }
+          }
+        } else {
+          /* Standard/Pro 无 OCR：图片只按原图转 PDF 拼版，不检测票面内容，保留并标注未校验 */
+          f.record.imageOnly = true;
+          f.skipAssess = true;
         }
       } else if (/\.pdf$/.test(lower) && WCF.PdfText) {
         /* 每份 PDF 只解析一次：文本提取、裁边检测、拼版共用同一 PDFDocument */
