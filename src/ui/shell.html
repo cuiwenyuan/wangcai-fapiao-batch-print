@@ -92,6 +92,7 @@
       <button type="button" id="btn-pick-folder" class="btn">选择文件夹</button>
     </div>
   </div>
+  <!--__WCF_FILTER_CONTROL__-->
   <input type="file" id="file-input" multiple accept="__WCF_ACCEPT__" hidden>
   <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
 
@@ -99,6 +100,7 @@
     <span>已导入 <b id="file-count">0</b> 个文件（<b id="file-pages">0</b> 页）</span>
     <span class="list-tools">
       <!--__WCF_SORT_CONTROL__-->
+      <button type="button" id="btn-clean-suspect" class="linkbtn" hidden>移除疑似非发票</button>
       <button type="button" id="btn-clear" class="linkbtn">清空</button>
     </span>
   </div>

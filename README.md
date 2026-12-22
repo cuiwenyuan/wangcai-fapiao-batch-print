@@ -25,7 +25,7 @@ perl build.pl
 | 文件 | 版本 | 体积门禁 | 能力 |
 | --- | --- | --- | --- |
 | `wangcai-fapiao-batch-print-lite.html` | Lite 轻量版 | < 2MB | PDF 拼版（2/3/4/6/10 合 1 + 自定义行列）、裁剪线/编号、打印/下载、CSP + 隐私自检 |
-| `wangcai-fapiao-batch-print-standard.html` | Standard 标准版 | < 5MB | Lite + 信息提取（数电票、铁路/航空/网约车等票种字段、报税与报销双分类）、查重、报销单、CSV/财务四表 Excel、数电票 XML/OFD 入账识别、图片入清单、「疑似非发票」特征提示（不阻断） |
+| `wangcai-fapiao-batch-print-standard.html` | Standard 标准版 | < 5MB | Lite + 信息提取（数电票、铁路/航空/网约车等票种字段、报税与报销双分类）、查重、报销单、CSV/财务四表 Excel、数电票 XML/OFD 入账识别、图片入清单、「疑似非发票」特征提示（不阻断，支持一键移除或勾选导入后自动排除） |
 | `wangcai-fapiao-batch-print-pro.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、完整财务交付；OFD 走页面图像路线 |
 | `wangcai-fapiao-batch-print-ultra.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件/单批上限最高 |
 

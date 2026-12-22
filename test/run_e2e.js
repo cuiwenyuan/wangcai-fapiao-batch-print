@@ -41,6 +41,38 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           .every(id => { const e = document.getElementById(id); return !e || e.disabled; }));
       ok(`${ed} actions disabled when empty`, emptyDisabled);
 
+      if (ed === 'standard') {
+        // 非发票 PDF：标记「疑似非发票」→ 一键移除 → 勾选自动排除后再次导入直接过滤
+        const pdfB64 = await page.evaluate(async () => {
+          const doc = await PDFLib.PDFDocument.create();
+          const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+          const pg = doc.addPage([595, 842]);
+          pg.drawText('MEETING MINUTES', { x: 60, y: 760, size: 20, font });
+          pg.drawText('Agenda: Q3 planning and budget review', { x: 60, y: 720, size: 12, font });
+          pg.drawText('Attendees: Zhang San, Li Si', { x: 60, y: 700, size: 12, font });
+          const bytes = await doc.save();
+          let s = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+          return btoa(s);
+        });
+        const meetingPdf = path.join(ROOT, '.build/meeting-minutes.pdf');
+        fs.writeFileSync(meetingPdf, Buffer.from(pdfB64, 'base64'));
+        await page.setInputFiles('#file-input', meetingPdf);
+        await page.waitForFunction(() => /疑似非发票/.test(document.getElementById('file-list').textContent), null, { timeout: 10000 });
+        ok('standard non-invoice pdf flagged', true);
+        const stdClean = await page.locator('#btn-clean-suspect').textContent();
+        ok('standard clean suspect button shows count', /移除疑似非发票（1）/.test(stdClean), stdClean);
+        await page.click('#btn-clean-suspect');
+        await page.waitForTimeout(150);
+        ok('standard clean suspect removes pdf', (await page.locator('#file-count').textContent()).trim() === '0');
+        ok('standard empty after clean disables actions', await page.evaluate(() =>
+          ['btn-preview', 'btn-download', 'btn-print'].every(id => document.getElementById(id).disabled)));
+        await page.check('#autoFilter');
+        await page.setInputFiles('#file-input', meetingPdf);
+        await page.waitForFunction(() => /已自动排除/.test(document.getElementById('error-list').textContent), null, { timeout: 10000 });
+        ok('standard auto filter excludes pdf', (await page.locator('#file-count').textContent()).trim() === '0');
+      }
+
       if (ed === 'lite') {
         const files = [1, 2, 3, 4].map(i => path.join(ROOT, `test/fixtures/invoice-${i}.pdf`));
         await page.setInputFiles('#file-input', files);
@@ -89,7 +121,7 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           ctx.fillText('INVOICE 123.45', 40, 130);
           return canvas.toDataURL('image/png').split(',')[1];
         });
-        const img = path.join(ROOT, '.build/ocr-e2e.png');
+        const img = path.join(ROOT, '.build/ocr-e2e-invoice.png');
         fs.writeFileSync(img, Buffer.from(pngBase64, 'base64'));
         const directText = await page.evaluate(async (b64) => {
           const bin = atob(b64);
@@ -149,7 +181,7 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           ctx.fillText('Attendees: Zhang San, Li Si', 40, 210);
           return canvas.toDataURL('image/png').split(',')[1];
         });
-        const nonInvoiceImg = path.join(ROOT, '.build/ocr-non-invoice.png');
+        const nonInvoiceImg = path.join(ROOT, '.build/meeting-minutes.png');
         fs.writeFileSync(nonInvoiceImg, Buffer.from(nonInvoiceB64, 'base64'));
         const countBefore = await page.locator('#file-count').textContent();
         await page.setInputFiles('#file-input', nonInvoiceImg);
@@ -161,6 +193,35 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('ultra non-invoice flagged', /疑似非发票/.test(listAfter), listAfter);
         const errAfter = await page.locator('#error-list').textContent();
         ok('ultra non-invoice warning shown', /疑似非发票/.test(errAfter), errAfter);
+
+        // 一键移除全部疑似非发票，避免文件夹导入时逐个点击删除
+        const cleanLabel = await page.locator('#btn-clean-suspect').textContent();
+        ok('ultra clean suspect button visible', await page.locator('#btn-clean-suspect').isVisible());
+        ok('ultra clean suspect shows count', /移除疑似非发票（1）/.test(cleanLabel), cleanLabel);
+        await page.click('#btn-clean-suspect');
+        await page.waitForTimeout(150);
+        const countAfterClean = await page.locator('#file-count').textContent();
+        ok('ultra clean suspect removes files', Number(countAfterClean) === Number(countAfter) - 1,
+          countAfter + ' -> ' + countAfterClean);
+        const listAfterClean = await page.locator('#file-list').textContent();
+        const errAfterClean = await page.locator('#error-list').textContent();
+        ok('ultra clean suspect clears rows & warning',
+          !/疑似非发票/.test(listAfterClean) && !/疑似非发票（已保留/.test(errAfterClean),
+          listAfterClean + ' | ' + errAfterClean);
+        ok('ultra clean suspect button hidden', await page.locator('#btn-clean-suspect').isHidden());
+
+        // 勾选「导入后自动排除疑似非发票」：识别完成后直接过滤，不入列表且在提示区列出文件名
+        await page.check('#autoFilter');
+        const countBeforeAuto = await page.locator('#file-count').textContent();
+        await page.setInputFiles('#file-input', nonInvoiceImg);
+        await page.waitForFunction(() => /已自动排除/.test(document.getElementById('error-list').textContent), null, { timeout: 45000 });
+        const countAfterAuto = await page.locator('#file-count').textContent();
+        ok('ultra auto filter excludes non-invoice', countAfterAuto === countBeforeAuto,
+          countBeforeAuto + ' -> ' + countAfterAuto);
+        const autoMsg = await page.locator('#error-list').textContent();
+        ok('ultra auto filter reports excluded name',
+          /已自动排除 1 个疑似非发票文件/.test(autoMsg) && /meeting-minutes\.png/.test(autoMsg), autoMsg);
+
         const outboundAfterOcr = await page.locator('#wcf-outbound-count').textContent();
         ok('ultra outbound=0 after OCR', outboundAfterOcr.trim() === '0', outboundAfterOcr);
       }

@@ -20,10 +20,11 @@
 
   function addError(msg) {
     var box = $('error-list');
-    if (!box) return;
+    if (!box) return null;
     var d = document.createElement('div');
     d.textContent = '⚠ ' + msg;
     box.appendChild(d);
+    return d;
   }
 
   /* 无文件时禁用所有依赖发票的操作按钮，避免空列表仍能下载/导出/打印 */
@@ -65,9 +66,10 @@
     var list = $('file-list');
     if (!list) return;
     list.innerHTML = '';
-    var pages = 0;
+    var pages = 0, suspects = 0;
     files.forEach(function (f) {
       pages += (f.record && f.record.pageCount) || 1;
+      if (f.suspect) suspects++;
       var row = document.createElement('div');
       row.className = 'file-row' + (f.flag && f.flag.duplicate ? ' dup' : '');
       var rec0 = f.record || {};
@@ -91,6 +93,12 @@
     });
     $('file-count').textContent = String(files.length);
     $('file-pages').textContent = String(pages);
+    var cleanBtn = $('btn-clean-suspect');
+    if (cleanBtn) {
+      cleanBtn.hidden = suspects === 0;
+      cleanBtn.disabled = suspects === 0;
+      cleanBtn.textContent = '移除疑似非发票（' + suspects + '）';
+    }
     updateStep('step-import', files.length > 0);
     syncActionButtons();
     updateEstimate();
@@ -149,26 +157,44 @@
     setStatus('正在识别 ' + added.length + ' 个文件…');
     await extractFiles(added, e);
     if (e !== epoch) return;
-    assessBatch(added);
+    var autoFiltered = assessBatch(added);
     recomputeDuplicates();
     renderList();
     var previewStep = $('step-preview');
     var stepNo = previewStep ? (previewStep.getAttribute('data-step') || '3') : '3';
-    setStatus(files.length + ' 个文件已就绪 · 下一步点「' + stepNo + ' 生成预览」');
+    if (!files.length && autoFiltered) {
+      setStatus('已自动排除 ' + autoFiltered + ' 个疑似非发票文件，未找到可拼版的发票');
+    } else {
+      setStatus(files.length + ' 个文件已就绪'
+        + (autoFiltered ? '（已自动排除 ' + autoFiltered + ' 个疑似非发票）' : '')
+        + ' · 下一步点「' + stepNo + ' 生成预览」');
+    }
   }
 
-  /* 提示不阻断：标记「疑似非发票」，文件仍保留在清单中，可手动删除或继续拼版/导出 */
+  /* 提示不阻断：标记「疑似非发票」，文件仍保留在清单中，可手动删除或继续拼版/导出。
+     勾选「导入后自动排除疑似非发票」时，识别完成后直接移除并汇总提示被排除的文件。 */
   function assessBatch(list) {
-    if (!WCF.FEATURES.extract || !WCF.Extract || !WCF.Extract.assess) return;
+    if (!WCF.FEATURES.extract || !WCF.Extract || !WCF.Extract.assess) return 0;
+    var autoEl = $('autoFilter');
+    var autoFilter = !!(autoEl && autoEl.checked);
+    var autoRemoved = [];
     list.forEach(function (f) {
       if (f.skipAssess) return; /* OCR 未就绪/无文本：不能据此判定非发票 */
       var a = WCF.Extract.assess(f.record, f.text, f.name);
       f.assessment = a;
       f.suspect = a.status === 'suspect';
       if (f.suspect) {
-        addError(f.name + '：未检测到发票特征，疑似非发票（已保留，可手动删除或继续拼版）');
+        if (autoFilter) autoRemoved.push(f);
+        else f.suspectNotice = addError(f.name + '：未检测到发票特征，疑似非发票（已保留，可手动删除或继续拼版）');
       }
     });
+    if (!autoRemoved.length) return 0;
+    files = files.filter(function (f) { return autoRemoved.indexOf(f) < 0; });
+    var names = autoRemoved.map(function (f) { return f.name; });
+    var shown = names.slice(0, 5).join('、') + (names.length > 5 ? ' 等' : '');
+    addError('已自动排除 ' + autoRemoved.length + ' 个疑似非发票文件：' + shown
+      + '（取消勾选「导入后自动排除疑似非发票」可保留后手动筛选）');
+    return autoRemoved.length;
   }
 
   /* Ultra：把 OCR/OFD 文本复用现有字段解析与分类逻辑 */
@@ -282,6 +308,12 @@
     }
   }
 
+  /* 删除文件时同步移除它对应的「疑似非发票」提示，避免残留过期文案 */
+  function dropNotice(f) {
+    if (f && f.suspectNotice && f.suspectNotice.parentNode)
+      f.suspectNotice.parentNode.removeChild(f.suspectNotice);
+  }
+
   /* 单行删除：移除一份发票，作废旧拼版结果，重算查重并刷新列表/估算 */
   function removeFile(uid) {
     var removed = null;
@@ -289,10 +321,23 @@
       if (files[i].uid === uid) { removed = files.splice(i, 1)[0]; break; }
     }
     if (!removed) return;
+    dropNotice(removed);
     invalidateMerged();
     recomputeDuplicates();
     renderList();
     setStatus('已删除 ' + removed.name + '，剩余 ' + files.length + ' 个文件');
+  }
+
+  /* 一键移除全部疑似非发票文件：选择文件夹时混入的非发票图片/PDF 无需逐个删除 */
+  function removeSuspects() {
+    var removed = files.filter(function (f) { return !!f.suspect; });
+    if (!removed.length) { setStatus('当前没有疑似非发票文件'); return; }
+    removed.forEach(dropNotice);
+    files = files.filter(function (f) { return !f.suspect; });
+    invalidateMerged();
+    recomputeDuplicates();
+    renderList();
+    setStatus('已移除 ' + removed.length + ' 个疑似非发票文件，剩余 ' + files.length + ' 个文件');
   }
 
   function recomputeDuplicates() {
@@ -523,6 +568,7 @@
       var btn = e.target && e.target.closest ? e.target.closest('.row-del') : null;
       if (btn) removeFile(btn.getAttribute('data-uid'));
     });
+    $('btn-clean-suspect') && $('btn-clean-suspect').addEventListener('click', removeSuspects);
     $('btn-clear').addEventListener('click', function () {
       /* 作废进行中的导入/拼版：异步完成后不得把旧文件写回或覆盖新预览 */
       epoch++;

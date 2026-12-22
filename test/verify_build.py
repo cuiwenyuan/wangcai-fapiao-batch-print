@@ -45,7 +45,7 @@ for ed in EDITS:
 
     # 1. 模板占位符全部替换（仅匹配 {var} / /*...*/ / <!--...--> 形式，排除运行时变量 global.__WCF_FEATURES__）
     # __WCF_ALLOWED_EXTS__ 是运行时注入变量，不是模板占位符，故意不纳入此处检查
-    leftover = re.findall(r'__WCF_(?:EDITION|PRICE|VERSION|ACCEPT|CSS|JS|EXTRA_PANELS|MAXMB|MAXFILES)__|/\*__WCF_CSS__\*/|/\*__WCF_JS__\*/|<!--__WCF_EXTRA_PANELS__-->', s)
+    leftover = re.findall(r'__WCF_(?:EDITION|PRICE|VERSION|ACCEPT|CSS|JS|EXTRA_PANELS|MAXMB|MAXFILES)__|/\*__WCF_CSS__\*/|/\*__WCF_JS__\*/|<!--__WCF_EXTRA_PANELS__-->|<!--__WCF_FILTER_CONTROL__-->', s)
     ok(ed + ' no template placeholders', not leftover, str(leftover[:5]))
 
     # 2. CSP connect-src 'none'
@@ -88,8 +88,12 @@ for ed in EDITS:
     ok(ed + ' sha256 computed', len(sha) == 64, sha[:16])
 
     # 7. 关键 UI 元素存在
-    for eid in ['dropzone', 'btn-preview', 'btn-download', 'btn-print', 'wcf-outbound-count']:
+    for eid in ['dropzone', 'btn-preview', 'btn-download', 'btn-print', 'wcf-outbound-count', 'btn-clean-suspect']:
         ok(ed + ' element#' + eid, ('id="%s"' % eid) in s)
+    # 自动排除疑似非发票：仅具备信息提取能力的 Standard/Pro/Ultra 提供（Lite 无识别能力）
+    want_filter = ed != 'lite'
+    ok(ed + ' auto-filter option ' + ('present' if want_filter else 'absent'),
+       ('id="autoFilter"' in s) == want_filter)
 
     # 8. pdf-lib 内联（三版都有）
     ok(ed + ' pdf-lib inlined', 'PDFLib' in s or 'PDFDocument' in s)

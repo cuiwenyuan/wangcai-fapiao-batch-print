@@ -172,12 +172,16 @@ for my $ed (qw(lite standard pro ultra)) {
     my $sort_html = $e->{features}{extract}
         ? '<span class="sel-label">排序</span><select id="sort-key"><option value="date">按日期</option><option value="amount">按金额</option><option value="name">按文件名</option></select>'
         : '';
+    my $filter_html = $e->{features}{extract}
+        ? '<label class="import-opt" title="识别完成后自动移除未检测到发票特征的文件（疑似非发票），并在提示区列出被排除的文件名"><input type="checkbox" id="autoFilter"> 导入后自动排除疑似非发票</label>'
+        : '';
     my $pre_html = $e->{pre_html} || '';
     $html =~ s{/\*__WCF_CSS__\*/}{$css};
     $html =~ s{/\*__WCF_JS__\*/}{$lib_js\n$app_js};
     $html =~ s{<!--__WCF_EXTRA_PANELS__-->}{$e->{extra_html}}g;
     $html =~ s{<!--__WCF_OCR_PREP__-->}{$pre_html}g;
     $html =~ s{<!--__WCF_SORT_CONTROL__-->}{$sort_html}g;
+    $html =~ s{<!--__WCF_FILTER_CONTROL__-->}{$filter_html}g;
     $html =~ s/__WCF_EDITION__/$e->{label}/g;
     $html =~ s/__WCF_PRICE__/$e->{price}/g;
     $html =~ s/__WCF_VERSION__/$VER/g;
