@@ -47,6 +47,7 @@ my $tesseract = slurp_lf('.build/vendor/ocr/tesseract.min.js');
 my %EDITIONS = (
     lite => {
         label => 'Lite 轻量版',
+        price => '个人 ¥1 限时 / 企业 ¥99',
         accept => '.pdf',
         features => { extract => 0, formats => 0, pro => 0 },
         limits => { mb => 2, files => 20 },
@@ -58,6 +59,7 @@ my %EDITIONS = (
     },
     standard => {
         label => 'Standard 标准版',
+        price => '个人 ¥29 / 企业 ¥199',
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp',
         features => { extract => 1, formats => 1, pro => 0 },
         limits => { mb => 10, files => 100 },
@@ -83,6 +85,7 @@ HTML
     },
     pro => {
         label => 'Pro 完整版',
+        price => '个人 ¥49 / 企业 ¥299',
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
         features => { extract => 1, formats => 1, pro => 1 },
         limits => { mb => 25, files => 300 },
@@ -108,6 +111,7 @@ HTML
     },
     ultra => {
         label => 'Ultra OCR版',
+        price => '个人 / 企业 咨询购买',
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
         features => { extract => 1, formats => 1, pro => 1, ofd => 1, ocr => 1 },
         limits => { mb => 50, files => 500 },
@@ -175,6 +179,7 @@ for my $ed (qw(lite standard pro ultra)) {
     $html =~ s{<!--__WCF_OCR_PREP__-->}{$pre_html}g;
     $html =~ s{<!--__WCF_SORT_CONTROL__-->}{$sort_html}g;
     $html =~ s/__WCF_EDITION__/$e->{label}/g;
+    $html =~ s/__WCF_PRICE__/$e->{price}/g;
     $html =~ s/__WCF_VERSION__/$VER/g;
     $html =~ s/__WCF_ACCEPT__/$e->{accept}/g;
     $html =~ s/__WCF_MAXMB__/$e->{limits}{mb}/g;

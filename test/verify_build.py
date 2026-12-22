@@ -8,6 +8,13 @@ EDITS = ['lite', 'standard', 'pro', 'ultra']
 LIMITS = {'lite': 2*1024*1024, 'standard': 5*1024*1024, 'pro': 10*1024*1024, 'ultra': 2*1024*1024}
 # 版本限制（单文件 MB / 单批份数）：与 build.pl %EDITIONS 的 limits 保持一致
 EDITION_LIMITS = {'lite': (2, 20), 'standard': (10, 100), 'pro': (25, 300), 'ultra': (50, 500)}
+# 版本标价（与落地页 / build.pl 的 price 保持一致）：页脚版本名后的括号内容
+EDITION_PRICES = {
+    'lite': '个人 ¥1 限时 / 企业 ¥99',
+    'standard': '个人 ¥29 / 企业 ¥199',
+    'pro': '个人 ¥49 / 企业 ¥299',
+    'ultra': '个人 / 企业 咨询购买',
+}
 # 页脚唯一允许的外部链接：产品官方介绍页（普通超链接，不自动请求资源）
 OFFICIAL_URL = 'https://wangcai-fapiao-batch-print.cuiwenyuan.cn'
 
@@ -38,7 +45,7 @@ for ed in EDITS:
 
     # 1. 模板占位符全部替换（仅匹配 {var} / /*...*/ / <!--...--> 形式，排除运行时变量 global.__WCF_FEATURES__）
     # __WCF_ALLOWED_EXTS__ 是运行时注入变量，不是模板占位符，故意不纳入此处检查
-    leftover = re.findall(r'__WCF_(?:EDITION|VERSION|ACCEPT|CSS|JS|EXTRA_PANELS|MAXMB|MAXFILES)__|/\*__WCF_CSS__\*/|/\*__WCF_JS__\*/|<!--__WCF_EXTRA_PANELS__-->', s)
+    leftover = re.findall(r'__WCF_(?:EDITION|PRICE|VERSION|ACCEPT|CSS|JS|EXTRA_PANELS|MAXMB|MAXFILES)__|/\*__WCF_CSS__\*/|/\*__WCF_JS__\*/|<!--__WCF_EXTRA_PANELS__-->', s)
     ok(ed + ' no template placeholders', not leftover, str(leftover[:5]))
 
     # 2. CSP connect-src 'none'
@@ -49,9 +56,10 @@ for ed in EDITS:
     ext = [u for u in links if u.rstrip('/') != OFFICIAL_URL]
     ext += re.findall(r'url\(\s*["\']?https?://', s, re.I)
     ok(ed + ' no external resource URL', not ext, str(ext[:3]))
-    ok(ed + ' footer official link & contact',
+    ok(ed + ' footer official link, contact & price',
        ('href="%s"' % OFFICIAL_URL) in s and 'target="_blank"' in s
-       and '反馈建议微信：cuiwenyuan1024' in s)
+       and '反馈建议微信：cuiwenyuan1024' in s
+       and ('（%s）' % EDITION_PRICES[ed]) in s)
 
     # 4. 业务层无主动外发调用：只检查标记为应用代码段（排除内联的 pdf.js / pdf-lib）
     m = re.search(r'/\* __WCF_APP_CODE_START__ \*/(.*?)/\* __WCF_APP_CODE_END__ \*/', s, re.S)
