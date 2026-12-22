@@ -8,6 +8,8 @@ EDITS = ['lite', 'standard', 'pro', 'ultra']
 LIMITS = {'lite': 2*1024*1024, 'standard': 5*1024*1024, 'pro': 10*1024*1024, 'ultra': 2*1024*1024}
 # 版本限制（单文件 MB / 单批份数）：与 build.pl %EDITIONS 的 limits 保持一致
 EDITION_LIMITS = {'lite': (2, 20), 'standard': (10, 100), 'pro': (25, 300), 'ultra': (50, 500)}
+# 页脚唯一允许的外部链接：产品官方介绍页（普通超链接，不自动请求资源）
+OFFICIAL_URL = 'https://wangcai-fapiao-batch-print.cuiwenyuan.cn'
 
 def read(p):
     with open(os.path.join(ROOT, p), 'r', encoding='utf-8', errors='replace') as f:
@@ -42,9 +44,13 @@ for ed in EDITS:
     # 2. CSP connect-src 'none'
     ok(ed + ' CSP connect-src none', "connect-src 'none'" in s)
 
-    # 3. 无外部 http(s) 资源引用（src/href/url( 中的 http）
-    ext = re.findall(r'(?:src|href)\s*=\s*["\']https?://|url\(\s*["\']?https?://', s, re.I)
+    # 3. 无外部 http(s) 资源引用（src/href/url( 中的 http）；仅页脚官方介绍页超链接例外
+    links = re.findall(r'(?:src|href)\s*=\s*["\'](https?://[^"\']+)', s, re.I)
+    ext = [u for u in links if u.rstrip('/') != OFFICIAL_URL]
+    ext += re.findall(r'url\(\s*["\']?https?://', s, re.I)
     ok(ed + ' no external resource URL', not ext, str(ext[:3]))
+    ok(ed + ' footer official link',
+       ('href="%s"' % OFFICIAL_URL) in s and 'target="_blank"' in s)
 
     # 4. 业务层无主动外发调用：只检查标记为应用代码段（排除内联的 pdf.js / pdf-lib）
     m = re.search(r'/\* __WCF_APP_CODE_START__ \*/(.*?)/\* __WCF_APP_CODE_END__ \*/', s, re.S)

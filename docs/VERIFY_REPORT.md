@@ -10,7 +10,7 @@
 | 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **168/168 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **41/41 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
-| 构建产物门禁 | Python `test/verify_build.py` | **80/80 通过** | S4/S7 · NFR 隐私/体积/兼容 |
+| 构建产物门禁 | Python `test/verify_build.py` | **84/84 通过** | S4/S7 · NFR 隐私/体积/兼容 |
 | 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR 与非发票提示 | **33/33 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
@@ -39,17 +39,17 @@
 - 隐私层：`fetch` 被替换并 reject，外发计数从 0→1、拦截日志正确记录。
 - 四产物均含 CSP、应用代码标记、内联 pdf-lib。
 
-### 1.3 构建门禁覆盖点（80 项）
-每版本 18 项：UTF-8 文本完好且无双重编码、无模板占位符残留、CSP `connect-src 'none'`、无外部资源 URL、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素、pdf-lib 内联、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）；另加 5 项 OCR 资源包检查（magic、version、必需条目、长度一致、体积上限）。
+### 1.3 构建门禁覆盖点（84 项）
+每版本 19 项：UTF-8 文本完好且无双重编码、无模板占位符残留、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素、pdf-lib 内联、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）；另加 5 项 OCR 资源包检查（magic、version、必需条目、长度一致、体积上限）。
 
 ## 2. 构建产物
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 627,316 B | 2,097,152 B | `db71ba3865ec4c92` |
-| Standard | 675,545 B | 5,242,880 B | `a8c33a5431e9f156` |
-| Pro | 675,407 B | 10,485,760 B | `160e489857adb16b` |
-| Ultra | 774,541 B | 2,097,152 B | `56c377da0430bae4` |
+| Lite | 627,570 B | 2,097,152 B | `c0d7f669e98d6097` |
+| Standard | 675,799 B | 5,242,880 B | `9afcd5d60d08d0ae` |
+| Pro | 675,661 B | 10,485,760 B | `9fc8764b07cbba36` |
+| Ultra | 774,795 B | 2,097,152 B | `c0b9698bc11e8364` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
 > 本轮（2026-12-22）按 `v1.0.2026.1222` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.74MiB，连同资源包约 7.52MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
@@ -182,6 +182,8 @@
 | **Excel 注释仍写「财务三表」**（第三轮 bug 7） | 代码审查 | 修正为「财务四表」，与四表导出一致 |
 | **空列表时仍可点击下载/导出/打印**（第三轮 bug 8，用户截图反馈） | `app.js` + E2E | `syncActionButtons()` 随 `renderList()` 禁用所有依赖文件的按钮并加 title；CSV/Excel 增加空列表防御；E2E 新增 5 项断言 |
 
+| **四档 HTML 页脚缺少产品官网入口**（用户要求增加官方介绍页链接、单独一行、文字仅保留「官方网站」） | 用户需求 + 产物实测 | `shell.html` 页脚统一追加换行后的「官方网站」链接（`<a href="https://wangcai-fapiao-batch-print.cuiwenyuan.cn" target="_blank" rel="noopener noreferrer">官方网站</a>`），`style.css` 增加页脚链接绿色样式；CSP 不变（普通超链接不自动发起请求）；`verify_build.py` 将外部 URL 白名单收敛到该官方链接并新增每档页脚链接与 `target="_blank"` 断言（80→84 项）。四档重建、门禁 84/84、单测 168/168、集成 41/41、E2E 33/33 全通过 |
+
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 
 ## 4. 验证执行状态补充（如实记录）
@@ -210,7 +212,7 @@
 
 ```bash
 perl build.pl                                                       # 构建
-py -3 test/verify_build.py                                          # 门禁校验（80 项）
+py -3 test/verify_build.py                                          # 门禁校验（84 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（168 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（41 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）
