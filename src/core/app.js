@@ -749,15 +749,6 @@
     });
   }
 
-  function folderGuideSeen() {
-    try { return global.sessionStorage && sessionStorage.getItem('wcf.folderGuideSeen') === '1'; }
-    catch (e) { return false; }
-  }
-
-  function markFolderGuideSeen() {
-    try { if (global.sessionStorage) sessionStorage.setItem('wcf.folderGuideSeen', '1'); } catch (e) {}
-  }
-
   function init() {
     WCF.Privacy.install();
     /* 自动裁边三版均可用（纯 pdf-lib 检测），不再隐藏开关 */
@@ -767,17 +758,16 @@
       getCount: function () { return files.length; }
     });
     $('btn-pick').addEventListener('click', function () { $('file-input').click(); });
-    /* 首次点击「选择文件夹」先在页内说明浏览器随后弹出的 Upload N files 安全确认，
+    /* 每次点击「选择文件夹」都先在页内说明浏览器随后弹出的 Upload N files 安全确认，
        避免用户误以为文件要上传；确认后直接打开文件夹选择器 */
     $('btn-pick-folder').addEventListener('click', function () {
       var guide = $('folder-guide');
-      if (guide && !folderGuideSeen()) { guide.hidden = false; return; }
+      if (guide) { guide.hidden = false; return; }
       $('folder-input').click();
     });
     $('folder-guide-continue') && $('folder-guide-continue').addEventListener('click', function () {
       var guide = $('folder-guide');
       if (guide) guide.hidden = true;
-      markFolderGuideSeen();
       $('folder-input').click();
     });
     $('folder-guide-cancel') && $('folder-guide-cancel').addEventListener('click', function () {

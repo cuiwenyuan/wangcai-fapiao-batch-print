@@ -54,6 +54,11 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         await page.click('#folder-guide-cancel');
         await page.waitForTimeout(120);
         ok('folder guide cancel hides', await page.locator('#folder-guide').isHidden());
+        await page.click('#btn-pick-folder');
+        await page.waitForTimeout(120);
+        ok('folder guide shows again on every click', await page.locator('#folder-guide').isVisible());
+        await page.click('#folder-guide-cancel');
+        await page.waitForTimeout(120);
 
         // 非发票 PDF：标记「疑似非发票」→ 一键移除 → 勾选自动排除后再次导入直接过滤
         const pdfB64 = await page.evaluate(async () => {

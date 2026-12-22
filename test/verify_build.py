@@ -158,7 +158,7 @@ for ed in EDITS:
        and 'Upload N files to this site?' in s
        and 'id="folder-guide-continue"' in s
        and 'id="folder-guide-cancel"' in s
-       and 'wcf.folderGuideSeen' in s)
+       and 'folderGuideSeen' not in s)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 
