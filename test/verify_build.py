@@ -164,6 +164,14 @@ for ed in EDITS:
        'id="file-total"' in s
        and '合计金额 <b>¥' in s
        and '.file-total b{' in s)
+    # 批量识别进度条（当前文件 / x / N / 完成用时）
+    ok(ed + ' extract progress bar',
+       'id="extract-progress"' in s
+       and 'id="extract-progress-fill"' in s
+       and 'id="extract-progress-name"' in s
+       and 'function progressDone(' in s
+       and '.extract-progress-bar' in s
+       and '正在识别（本地 OCR 较慢，请稍候）' in s)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 

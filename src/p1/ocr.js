@@ -30,6 +30,7 @@
   var workerPromise = null;
   var blobUrls = [];
   var pdfWorkerUrl = null;
+  var ocrWorkerUrl = null;
   var pdfLibPromise = null;
   var generation = 0;
 
@@ -319,13 +320,17 @@
          另外 tesseract.js 5.1.1 的 initialize() 用对象语言项的 data 拼接语言名，
          但本地包里 data 是 traineddata 字节；这里改为用 code，避免把字节数组
          当成语言文件名导致初始化失败。 */
-      var workerText = bytesToText(coreSrc) +
-        '\n;self.TesseractCore=TesseractCore;globalThis.TesseractCore=TesseractCore;\n' +
-        bytesToText(workerSrc)
-          .replace(/r\.g\.TesseractCore(?!WASM)/g, 'TesseractCore')
-          .replace('a.map((function(t){return"string"==typeof t?t:t.data})).join("+")',
-            'a.map((function(t){return"string"==typeof t?t:t.code})).join("+")');
-      var workerPath = makeBlobUrl(workerText, 'application/javascript');
+      var workerPath = ocrWorkerUrl;
+      if (!workerPath) {
+        var workerText = bytesToText(coreSrc) +
+          '\n;self.TesseractCore=TesseractCore;globalThis.TesseractCore=TesseractCore;\n' +
+          bytesToText(workerSrc)
+            .replace(/r\.g\.TesseractCore(?!WASM)/g, 'TesseractCore')
+            .replace('a.map((function(t){return"string"==typeof t?t:t.data})).join("+")',
+              'a.map((function(t){return"string"==typeof t?t:t.code})).join("+")');
+        workerPath = makeBlobUrl(workerText, 'application/javascript');
+        ocrWorkerUrl = workerPath;
+      }
       var languages = [
         { code: 'chi_sim', data: chi },
         { code: 'eng', data: eng }
@@ -379,12 +384,60 @@
     return true;
   }
 
+  function withTimeout(promise, ms, msg) {
+    var setT = global.setTimeout || (typeof setTimeout === 'function' ? setTimeout : null);
+    var clearT = global.clearTimeout || (typeof clearTimeout === 'function' ? clearTimeout : null);
+    if (typeof setT !== 'function') return Promise.resolve(promise);
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setT(function () {
+        if (settled) return;
+        settled = true;
+        reject(new Error(msg || 'OCR 超时'));
+      }, ms);
+      Promise.resolve(promise).then(function (v) {
+        if (settled) return;
+        settled = true;
+        if (typeof clearT === 'function') clearT(timer);
+        resolve(v);
+      }, function (err) {
+        if (settled) return;
+        settled = true;
+        if (typeof clearT === 'function') clearT(timer);
+        reject(err);
+      });
+    });
+  }
+
+  /* 单张失败/超时后重建 worker，避免批量识别一错到底；资源包数据仍保留，下次按需重建 */
+  async function resetWorker() {
+    generation++;
+    var current = worker;
+    worker = null;
+    workerPromise = null;
+    if (current && typeof current.terminate === 'function') {
+      try { await current.terminate(); } catch (e) {}
+    }
+  }
+
   async function recognizeImageBytes(bytes, mime) {
     void mime;
     var data = await readBytes(bytes);
-    var w = await ensureWorker();
-    if (!w || typeof w.recognize !== 'function') throw new Error('OCR: worker 不可用');
-    var result = await w.recognize(data);
+    var result = null, lastErr = null;
+    /* 首次失败/超时销毁 worker 后重试一次，仍失败才上报该文件 */
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        var w = await ensureWorker();
+        if (!w || typeof w.recognize !== 'function') throw new Error('OCR: worker 不可用');
+        result = await withTimeout(w.recognize(data), 45000, '单张图片 OCR 超时');
+        lastErr = null;
+        break;
+      } catch (e) {
+        lastErr = e;
+        await resetWorker();
+      }
+    }
+    if (lastErr) throw lastErr;
     var text;
     if (typeof result === 'string') text = result;
     else text = result && result.data && result.data.text ? String(result.data.text) : '';
@@ -410,13 +463,7 @@
   }
 
   async function dispose() {
-    generation++;
-    var current = worker;
-    worker = null;
-    workerPromise = null;
-    if (current && typeof current.terminate === 'function') {
-      try { await current.terminate(); } catch (e) {}
-    }
+    await resetWorker();
     var URLCtor = getUrlCtor();
     for (var i = 0; i < blobUrls.length; i++) {
       try {
@@ -427,6 +474,7 @@
     }
     blobUrls = [];
     pdfWorkerUrl = null;
+    ocrWorkerUrl = null;
     pdfLibPromise = null;
     packMap = null;
     packGzip = null;

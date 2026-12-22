@@ -131,6 +131,20 @@ h4{font-size:14px;margin:16px 0 6px;color:var(--brand);font-weight:600}
   background:#f7faf8;font-size:12px;color:var(--muted);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .file-total b{color:var(--brand-dark);font-size:15px}
 .file-total[hidden]{display:none}
+/* 批量识别进度：显示正在处理第几个/当前文件，完成后保留「识别完成」与用时 */
+.extract-progress{margin:0 0 8px;padding:8px 10px;border:1px solid #cdeedb;border-radius:6px;background:#f4fbf7}
+.extract-progress[hidden]{display:none}
+.extract-progress-head{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  font-size:12px;font-weight:600;color:#1a7f45}
+.extract-progress-count{font-variant-numeric:tabular-nums;flex:none}
+.extract-progress-name{margin-top:2px;font-size:11px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0}
+.extract-progress-name:empty{display:none}
+.extract-progress-bar{height:6px;margin-top:6px;background:#dff3e7;border-radius:999px;overflow:hidden}
+.extract-progress-bar span{display:block;height:100%;width:0;background:var(--brand);border-radius:999px;
+  transition:width .2s ease}
+.extract-progress.done{background:#eef9f2}
+.extract-progress.done .extract-progress-bar span{background:var(--brand-dark)}
 
 /* 表单 */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 14px}

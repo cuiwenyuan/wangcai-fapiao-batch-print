@@ -17,9 +17,67 @@
 
   function $(id) { return document.getElementById(id); }
 
-  function setStatus(msg, isError) {
-    var el = $('status');
+  function setStatus(msg, isError) {    var el = $('status');
     if (el) { el.textContent = msg; el.style.color = isError ? 'var(--red)' : 'var(--muted)'; }
+  }
+
+  /* 批量识别进度条：开始显示 0/N，每完成一个文件推进，结束后保留「识别完成 + 用时」 */
+  function progressStart(total) {
+    var box = $('extract-progress');
+    if (!box) return;
+    box.hidden = false;
+    box.classList.remove('done');
+    var label = $('extract-progress-label');
+    if (label) label.textContent = '正在识别（本地 OCR 较慢，请稍候）…';
+    var cnt = $('extract-progress-count');
+    if (cnt) cnt.textContent = '0 / ' + total;
+    var nm = $('extract-progress-name');
+    if (nm) nm.textContent = '';
+    var fill = $('extract-progress-fill');
+    if (fill) fill.style.width = '0%';
+  }
+
+  function progressWorking(done, total, name) {
+    var box = $('extract-progress');
+    if (!box || box.hidden) return;
+    box.classList.remove('done');
+    var label = $('extract-progress-label');
+    if (label) label.textContent = '正在识别（本地 OCR 较慢，请稍候）…';
+    var cnt = $('extract-progress-count');
+    if (cnt) cnt.textContent = Math.min(done + 1, total) + ' / ' + total;
+    var nm = $('extract-progress-name');
+    if (nm) nm.textContent = name ? '当前：' + name : '';
+    var fill = $('extract-progress-fill');
+    if (fill) fill.style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+  }
+
+  function progressStep(done, total) {
+    var box = $('extract-progress');
+    if (!box || box.hidden) return;
+    var cnt = $('extract-progress-count');
+    if (cnt) cnt.textContent = done + ' / ' + total;
+    var fill = $('extract-progress-fill');
+    if (fill) fill.style.width = (total ? Math.round(done / total * 100) : 100) + '%';
+  }
+
+  function progressDone(total, elapsedMs) {
+    var box = $('extract-progress');
+    if (!box) return;
+    box.hidden = false;
+    box.classList.add('done');
+    var label = $('extract-progress-label');
+    if (label) label.textContent = '识别完成';
+    var cnt = $('extract-progress-count');
+    if (cnt) cnt.textContent = total + ' / ' + total;
+    var nm = $('extract-progress-name');
+    if (nm) nm.textContent = '共 ' + total + ' 个文件，用时 ' + (elapsedMs / 1000).toFixed(1) + ' 秒';
+    var fill = $('extract-progress-fill');
+    if (fill) fill.style.width = '100%';
+  }
+
+  function hideProgress() {
+    var box = $('extract-progress');
+    if (box) box.hidden = true;
   }
 
   function addError(msg) {
@@ -240,17 +298,20 @@
     invalidateMerged();
     renderList();
     setStatus('正在识别 ' + added.length + ' 个文件…');
-    await extractFiles(added, e);
+    var stats = await extractFiles(added, e);
     if (e !== epoch) return;
     var autoFiltered = assessBatch(added);
     recomputeDuplicates();
     renderList();
     var previewStep = $('step-preview');
     var stepNo = previewStep ? (previewStep.getAttribute('data-step') || '3') : '3';
+    var prefix = WCF.FEATURES.extract && stats
+      ? '识别完成（用时 ' + (stats.elapsedMs / 1000).toFixed(1) + ' 秒）：'
+      : '';
     if (!files.length && autoFiltered) {
-      setStatus('已自动排除 ' + autoFiltered + ' 个疑似非发票文件，未找到可拼版的发票');
+      setStatus(prefix + '已自动排除 ' + autoFiltered + ' 个疑似非发票文件，未找到可拼版的发票');
     } else {
-      setStatus(files.length + ' 个文件已就绪'
+      setStatus(prefix + files.length + ' 个文件已就绪'
         + (autoFiltered ? '（已自动排除 ' + autoFiltered + ' 个疑似非发票）' : '')
         + ' · 下一步点「' + stepNo + ' 生成预览」');
     }
@@ -282,9 +343,19 @@
     return autoRemoved.length;
   }
 
+  /* 读取图片像素尺寸：极小图标/分隔线不可能是发票，跳过 OCR 减少误报与批量耗时 */
+  async function imageSize(bytes, mime) {
+    if (typeof createImageBitmap !== 'function') return null;
+    try {
+      var bmp = await createImageBitmap(new Blob([bytes], { type: mime }));
+      var d = { w: bmp.width || 0, h: bmp.height || 0 };
+      if (bmp.close) { try { bmp.close(); } catch (e) {} }
+      return d;
+    } catch (e) { return null; }
+  }
+
   /* Ultra：把 OCR/OFD 文本复用现有字段解析与分类逻辑 */
-  async function recordFromOcrText(text, f, pageCount) {
-    var rec = WCF.Extract && WCF.Extract.parseText ? WCF.Extract.parseText(text) : { amount: null, number: null, date: null };
+  async function recordFromOcrText(text, f, pageCount) {    var rec = WCF.Extract && WCF.Extract.parseText ? WCF.Extract.parseText(text) : { amount: null, number: null, date: null };
     if (WCF.Extract && WCF.Extract.applyFilenameHints) WCF.Extract.applyFilenameHints(rec, f.name);
     rec.name = f.name;
     rec.size = f.size;
@@ -341,9 +412,16 @@
           else {
             try {
               var mime = /\.png$/.test(lower) ? 'image/png' : /\.jpe?g$/.test(lower) ? 'image/jpeg' : /\.webp$/.test(lower) ? 'image/webp' : 'image/heic';
-              var imgText = await WCF.OCR.recognizeImageBytes(f.bytes, mime);
-              f.text = imgText;
-              f.record = await recordFromOcrText(imgText, f, 1);
+              var dims = await imageSize(f.bytes, mime);
+              if (dims && (dims.w < 32 || dims.h < 32)) {
+                /* 极小图标/线条：跳过 OCR，按无有效文字记录（疑似非发票，可自动排除） */
+                f.text = '';
+                f.record = { name: f.name, size: f.size, pageCount: 1, source: 'ocr', tinyImage: true };
+              } else {
+                var imgText = await WCF.OCR.recognizeImageBytes(f.bytes, mime);
+                f.text = imgText;
+                f.record = await recordFromOcrText(imgText, f, 1);
+              }
             } catch (e) {
               addError(f.name + '：图片 OCR 失败 ' + ((e && e.message) || e));
               /* OCR 失败仍保留文件可拼版；标记 ocr 来源，评估时按无有效文字判疑似（可自动排除） */
@@ -390,17 +468,40 @@
       }
   }
 
-  /* PDF 解析互不依赖可并发；OCR/图片/OFD 共用单个 worker，保持串行避免交错 */
+  /* PDF 解析互不依赖可并发；OCR/图片/OFD 共用单个 worker，保持串行避免交错。
+     每完成一个文件推进进度条与状态，单个文件异常不中断整批识别。 */
   async function extractFiles(list, e) {
-    var pdfs = [], others = [];
+    var pdfs = [], others = [], total = list.length;
     list.forEach(function (f) {
       (/\.pdf$/i.test(f.name || '') ? pdfs : others).push(f);
     });
-    await Promise.all(pdfs.map(function (f) { return e === epoch ? extractOne(f, e) : null; }));
-    for (var i = 0; i < others.length; i++) {
-      if (e !== epoch) return;
-      await extractOne(others[i], e);
+    var showProgress = !!(WCF.FEATURES.extract && $('extract-progress'));
+    var done = 0, startedAt = Date.now();
+    if (showProgress) progressStart(total);
+    function begin(f) {
+      if (!showProgress) return;
+      progressWorking(done, total, f.name);
+      setStatus('正在识别第 ' + Math.min(done + 1, total) + ' / ' + total + ' 个文件…');
     }
+    async function runOne(f) {
+      if (e !== epoch) return;
+      begin(f);
+      try { await extractOne(f, e); }
+      catch (err) { if (e === epoch) addError(f.name + '：识别失败 ' + ((err && err.message) || err)); }
+      if (e === epoch) {
+        done++;
+        if (showProgress) progressStep(done, total);
+      }
+    }
+    await Promise.all(pdfs.map(runOne));
+    for (var i = 0; i < others.length; i++) {
+      if (e !== epoch) return null;
+      await runOne(others[i]);
+    }
+    if (e !== epoch) return null;
+    var elapsedMs = Date.now() - startedAt;
+    if (showProgress) progressDone(total, elapsedMs);
+    return { total: total, elapsedMs: elapsedMs };
   }
 
   /* 删除文件时同步移除它对应的「疑似非发票」提示，避免残留过期文案 */
@@ -819,6 +920,7 @@
       importQueue = Promise.resolve();
       files = [];
       closeLightbox();
+      hideProgress();
       invalidateMerged();
       var errBox = $('error-list');
       if (errBox) errBox.textContent = '';

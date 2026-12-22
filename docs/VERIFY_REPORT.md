@@ -10,8 +10,8 @@
 | 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **178/178 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **41/41 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
-| 构建产物门禁 | Python `test/verify_build.py` | **124/124 通过** | S4/S7 · NFR 隐私/体积/兼容 |
-| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、每次点击选择文件夹均弹 Upload 确认说明、清单底部合计金额汇总与清空隐藏、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载 | **75/75 通过** | S4/S7 · Ultra OCR/隐私/交互 |
+| 构建产物门禁 | Python `test/verify_build.py` | **128/128 通过** | S4/S7 · NFR 隐私/体积/兼容 |
+| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、每次点击选择文件夹均弹 Upload 确认说明、清单底部合计金额汇总与清空隐藏、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载 | **77/77 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
 
@@ -41,17 +41,17 @@
 - 隐私层：`fetch` 被替换并 reject，外发计数从 0→1、拦截日志正确记录。
 - 四产物均含 CSP、应用代码标记、内联 pdf-lib。
 
-### 1.3 构建门禁覆盖点（124 项）
-每版本 29 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?`、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）；另加 8 项 OCR 资源包检查（magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
+### 1.3 构建门禁覆盖点（128 项）
+每版本 30 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?`、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）；另加 8 项 OCR 资源包检查（magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
 
 ## 2. 构建产物
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 652,014 B | 2,097,152 B | `511630ab6bc9e0ba` |
-| Standard | 702,601 B | 5,242,880 B | `14a106614b72a6ca` |
-| Pro | 702,470 B | 10,485,760 B | `5b8811b02e8c18e8` |
-| Ultra | 801,639 B | 2,097,152 B | `e2122a4092272281` |
+| Lite | 657,809 B | 2,097,152 B | `fb3d0b3be097b806` |
+| Standard | 708,396 B | 5,242,880 B | `9da13483ca7d6283` |
+| Pro | 708,265 B | 10,485,760 B | `d8563464e29f61ec` |
+| Ultra | 809,087 B | 2,097,152 B | `5a92c72a5489ee9c` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
 > 本轮（2026-12-22）按 `v1.0.2026.1222` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.76MiB，连同资源包约 7.55MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
@@ -194,6 +194,7 @@
 
 | **文件列表最大高度偏低、内部滚动条不明显**（用户截图反馈：希望列表更高，翻页时直接看到；小滚动条出现时更醒目） | 用户截图 + `style.css` 审查：`.file-list` 上限 `min(56vh,520px)`，窄屏 `260px`；默认细灰滚动条在长列表中不显眼 | `style.css`：`.file-list` 最大高度提升到 `min(80vh,800px)`（≤900px 单栏 `min(64vh,480px)`），保留内部滚动兜底但可展示更多行、减少内部滚动需求；新增 `scrollbar-color:var(--brand) var(--brand-soft)` 与 12px 宽 `::-webkit-scrollbar` 绿色滑块/浅绿轨道（悬停加深）让滚动条出现时醒目。`verify_build.py` 每档新增列表高度与滚动条样式断言（104→108 项）；E2E 在 Pro 注入 80 行模拟长列表，实测列表高度 >520px 且达到视口 78% 以上、仍可内部滚动，且计算样式 `scrollbar-color` 为微信绿 `rgb(7, 193, 96)`（60→62 项）。四档重建、门禁 108/108、单测 173/173、集成 41/41、E2E 62/62 全通过 |
 
+| **Ultra 大批量 OCR 报错/卡顿且无法判断识别是否结束**（用户截图反馈：86 个文件长时间显示「正在识别 86 个文件…」、控制台出现 Worker/资源加载红字） | 用户截图 + 代码审查：① 批量识别只设置一次静态「正在识别 N 个文件…」，无逐文件进度与完成态，耗时久时用户分不清是否结束；② `extractFiles` 单个文件若抛异常会中断整批；③ 图片 OCR 无单张超时/失败重建，worker 崩溃后后续全部失败或卡住；④ 极小图标也执行 OCR，浪费耗时并产生警告 | ① 新增 `#extract-progress` 进度条（列表头下方）：显示「正在识别（本地 OCR 较慢，请稍候）」、当前文件名、`x / N`、百分比进度，状态栏同步「正在识别第 x / N 个文件…」；结束后保留 100% 绿色「识别完成 · 共 N 个文件，用时 X.X 秒」，最终状态栏也带「识别完成（用时 X.X 秒）：…」；清空时隐藏。② `extractFiles` 单文件 `try/catch` 记录「识别失败」后继续，每完成一个推进进度条。③ `ocr.js`：`recognizeImageBytes` 增加 45 秒单张超时与失败自动销毁重建 worker 重试一次，worker 脚本 blob URL 缓存避免重建泄漏；`app.js` 对 <32px 极小图片跳过 OCR 直接按无有效文字判定。④ 门禁每档新增进度条断言（124→128）；E2E 新增 3 张图片批量 OCR 验证进行中状态与完成态/用时（75→77）；95 张图片探针实测进度从 1/95 连续推进至 95/95，15.3 秒完成无报错。四档重建、门禁 128/128、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 | **清单底部需要汇总总金额**（用户截图箭头反馈） | 用户截图：已导入 3 个文件、2 个含金额（¥52.48、¥20.70），清单底部无合计金额 | `shell.html` 清单区底部新增 `#file-total`；`style.css` 浅绿卡片样式、金额 `b` 用微信深绿加粗；`app.js` `renderList()` 遍历 `record.amount` 求和并统计含金额份数，仅识别版（Standard/Pro/Ultra）且至少 1 份有金额时显示「合计金额 ¥X.XX · N 份含金额 / 共 M 个文件」，清空或移除后自动刷新/隐藏，Lite 无识别金额不显示。`verify_build.py` 每档新增 1 项断言（120→124）；E2E 在 Standard 文件夹导入合成 XML 发票（¥73.18）后校验合计与行内金额求和一致、含金额份数与文件总数正确，清空后隐藏（73→75）。四档重建、门禁 124/124、单测 178/178、集成 41/41、E2E 75/75 全通过 |
 | **选择文件夹说明只在首次点击弹出，用户要求每次点击都提示** | 用户反馈：`#btn-pick-folder` 通过 `sessionStorage('wcf.folderGuideSeen')` 记忆，第二次点击直接打开系统选择器，不再说明浏览器 Upload 确认 | `app.js` 移除 `folderGuideSeen` / `markFolderGuideSeen` 与会话记忆，每次点击「选择文件夹」都先展示 `#folder-guide`，点「知道了，选择文件夹」才打开选择器；`verify_build.py` 文件夹说明断言改为校验不存在跳过标记 `folderGuideSeen`（保持 120 项）；E2E 在取消后二次点击验证说明再次出现（72→73）。四档重建、门禁 120/120、单测 178/178、集成 41/41、E2E 73/73 全通过 |
 | **Ultra OCR 批量导入界面组件截图仍残留「其他」分类、未被自动排除**（用户截图反馈：勾选自动排除后 menu_c.png 等大量图标仍在清单） | 用户截图 + 代码审查：① `assess()` 开头 `s.trim().length < 8` 直接返回 `unknown`，小图标/空文本 OCR 无法判疑似；② 界面截图含「发票管理」等词时命中「票据标题」强特征但无号码/金额，仍落 `unknown`；③ OCR 串行进行中首次渲染时 `categoryOf(null)` 回退为「其他」，未完成识别的行就显示猜测分类；④ 图片 OCR 抛错时未保留 `source='ocr'`，同样绕过规则并显示「其他」 | ① `extract.js`：OCR 来源空/极短文本且无弱文件名时直接 `suspect`；OCR 须有核心票面证据（发票号码/代码、带标签合计金额、结构化票据，或标题+金额）才可继续判定，仅「发票」字样/信用代码/公司名不再保留；弱文件名线索仍不误杀。② `app.js`：仅评估确认为 `invoice` 的行才显示分类 pill（识别中/未确认/疑似不显示「其他」）；图片 OCR 异常时写入 `source:'ocr'` 记录仍可参与疑似判定。③ 单测新增 2 项（176→178，OCR 仅标题词截图、OCR 极短/空文本）；E2E 新增 Ultra 含「发票管理」字样界面截图自动排除断言（71→72），并用探针复验 4 张组件图 100% 自动排除。四档重建、门禁 120/120、单测 178/178、集成 41/41、E2E 72/72 全通过 |
@@ -207,7 +208,7 @@
 
 | 验证项 | 状态 | 说明 |
 | --- | --- | --- |
-| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，75/75 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、含「发票」字样界面截图 OCR 自动排除、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤与非 OCR 图片保留、长文件名缩略与悬停全名、长文件列表高度与醒目滚动条、清单底部合计金额与清空隐藏、点击图片/PDF 行弹层预览与 Esc 关闭、每次点击选择文件夹均弹 Upload 说明弹层、报销单结果条与仅报销单下载；外发计数全程保持 0。 |
+| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，77/77 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、含「发票」字样界面截图 OCR 自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤与非 OCR 图片保留、长文件名缩略与悬停全名、长文件列表高度与醒目滚动条、清单底部合计金额与清空隐藏、点击图片/PDF 行弹层预览与 Esc 关闭、每次点击选择文件夹均弹 Upload 说明弹层、报销单结果条与仅报销单下载；外发计数全程保持 0。 |
 | 真实 100/300 张拼版性能测试 | **未执行** | 需在真实浏览器中运行 W1~W16 S5 阶段计时；性能基准机与测试集已在 DEV_PLAN §5 定义。本次仅用 100 条 UI 行验证了布局稳定性，未测拼版耗时。 |
 | 「所有发票都能识别」的全量验证 | **未执行/不适用** | 不联网验真；Ultra 已具备本地 OCR/OFD 字段识别，但仍需代表性样本集才能承诺覆盖。当前能力边界是「可提取文本层的 PDF + 常见数电票 XML + Ultra 的本地 OCR/OFD 字段识别」 |
 | Ultra 真实资源包上传与 OCR 初始化 E2E | **已执行，通过** | IDE 内置浏览器仍禁止 `file://` 且 CDP 禁止 `DOM.setFileInputFiles`；改为本地安装 playwright-core 并驱动系统 Edge，已真实上传 7.12MB `.wcfpack`，图片与扫描 PDF 均 OCR 输出 `INVOICE 123.45`，列表出现 OCR 标记，无 OCR 错误、无外发。 |
@@ -229,7 +230,7 @@
 
 ```bash
 perl build.pl                                                       # 构建
-py -3 test/verify_build.py                                          # 门禁校验（124 项）
+py -3 test/verify_build.py                                          # 门禁校验（128 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（178 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（41 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）

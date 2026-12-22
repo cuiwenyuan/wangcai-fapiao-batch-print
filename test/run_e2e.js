@@ -462,6 +462,41 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('ultra OCR title-only screenshot auto excluded',
           countAfterUi === countBeforeUi && /已自动排除 1 个疑似非发票文件：menu-e2e\.png/.test(autoMsgUi), autoMsgUi);
 
+        // 批量 OCR：进行中显示当前文件与 x / N，完成后保留 100% 进度与用时
+        const batchImgs = [0, 1, 2].map(i => {
+          const p = path.join(ROOT, `.build/ocr-batch-${i}.png`);
+          fs.writeFileSync(p, Buffer.from(pngBase64, 'base64'));
+          return p;
+        });
+        await page.setInputFiles('#file-input', batchImgs);
+        await page.waitForFunction(() => {
+          const box = document.getElementById('extract-progress');
+          return box && !box.hidden && !box.classList.contains('done')
+            && /正在识别/.test((document.getElementById('extract-progress-label') || {}).textContent || '');
+        }, null, { timeout: 5000 });
+        const midProgress = await page.evaluate(() => ({
+          label: document.getElementById('extract-progress-label').textContent,
+          count: document.getElementById('extract-progress-count').textContent,
+          name: document.getElementById('extract-progress-name').textContent
+        }));
+        ok('ultra batch OCR shows live progress',
+          /正在识别/.test(midProgress.label) && /\/ 3/.test(midProgress.count) && /当前：/.test(midProgress.name),
+          JSON.stringify(midProgress));
+        await page.waitForFunction(() => {
+          const box = document.getElementById('extract-progress');
+          return box && box.classList.contains('done');
+        }, null, { timeout: 60000 });
+        const doneProgress = await page.evaluate(() => ({
+          label: document.getElementById('extract-progress-label').textContent,
+          count: document.getElementById('extract-progress-count').textContent,
+          name: document.getElementById('extract-progress-name').textContent,
+          status: document.getElementById('status').textContent
+        }));
+        ok('ultra batch OCR shows done state with elapsed time',
+          /识别完成/.test(doneProgress.label) && /3 \/ 3/.test(doneProgress.count)
+          && /用时/.test(doneProgress.name) && /识别完成（用时/.test(doneProgress.status),
+          JSON.stringify(doneProgress));
+
         const outboundAfterOcr = await page.locator('#wcf-outbound-count').textContent();
         ok('ultra outbound=0 after OCR', outboundAfterOcr.trim() === '0', outboundAfterOcr);
       }
