@@ -172,6 +172,18 @@ for ed in EDITS:
        and 'function progressDone(' in s
        and '.extract-progress-bar' in s
        and '正在识别（本地 OCR 较慢，请稍候）' in s)
+    # Ultra：步骤 1「加载本地 OCR 资源包」标题在绿色框外，与步骤 2 标题风格一致
+    if ed == 'ultra':
+        ok(ed + ' ocr step header outside box',
+           re.search(r'<h3 class="step" id="step-ocr"[^>]*>.*?</h3>\s*<div class="ocr-prep">', s, re.S) is not None
+           and 'ocr-prep-head' not in s
+           and '<div class="ocr-prep step"' not in s)
+    else:
+        ok(ed + ' ocr step header outside box (n/a)', 'id="step-ocr"' not in s)
+    # 「生成预览与打印」标题上方的功能区分割线
+    ok(ed + ' preview step divider',
+       re.search(r'<div class="step-sep"[^>]*></div>\s*<h3 class="step" id="step-preview"', s) is not None
+       and '.step-sep{' in s)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 

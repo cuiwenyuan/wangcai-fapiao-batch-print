@@ -141,8 +141,8 @@ HTML
         limits => { mb => 50, files => 500 },
         steps => { ocr => 1, import => 2, layout => 3, preview => 4, finance => 5 },
         pre_html => <<'HTML',
-<div class="ocr-prep step" id="step-ocr" data-step="__WCF_STEP_OCR__">
-  <h3 class="step ocr-prep-head"><span class="step-no">__WCF_STEP_OCR__</span>加载本地 OCR 资源包<span class="pill cat">可选前置</span></h3>
+<h3 class="step" id="step-ocr" data-step="__WCF_STEP_OCR__"><span class="step-no">__WCF_STEP_OCR__</span>加载本地 OCR 资源包<span class="pill cat">可选前置</span></h3>
+<div class="ocr-prep">
   <div class="actions">
     <button type="button" id="btn-load-ocr-pack" class="btn">加载本地 OCR 资源包</button>
     <input type="file" id="ocr-pack-input" accept=".wcfpack" hidden>
