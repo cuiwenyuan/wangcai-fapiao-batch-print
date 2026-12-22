@@ -39,6 +39,28 @@ perl build.pl
 
 三种档位使用**同一份 HTML**，服务器只发静态文件，票据始终在浏览器内存处理。
 
+## 运行环境与浏览器兼容性
+
+桌面端浏览器，四档（含 Ultra 本地 OCR / OFD）统一要求：
+
+| 浏览器 | 最低版本 | 说明 |
+| --- | --- | --- |
+| Chrome / Edge / 其他 Chromium 内核 | **98+**（推荐最新稳定版） | 需支持 `async/await`、CSS Grid、`DecompressionStream`；Ultra 的 OCR 包内含 pdf.js 3.11（`structuredClone`、`.at()`、`replaceAll`），低于 98 的旧内核可能在 OCR/OFD 时失败 |
+| Firefox | **113+** | `DecompressionStream` 自 113 起支持；推荐最新 ESR |
+| Safari | **16.4+** | 需 macOS 支持；未纳入项目自动化 E2E，建议优先 Chrome / Edge |
+
+| 操作系统 | 支持状态 | 可用浏览器 |
+| --- | --- | --- |
+| Windows 10 / 11 | 支持 | Chrome / Edge 98+、Firefox 113+（推荐最新稳定版） |
+| Windows 7 / 8 / 8.1 | **受限支持**（可运行，但系统与浏览器均已停止安全更新，建议尽快升级系统） | **Chrome 109**、**Edge 109**（两者为最后支持 Win7/8.1 的版本）、**Firefox 115 ESR** |
+| Windows XP | **不支持** | 该平台最高仅 Chrome 49 / Firefox 52 ESR / IE8，缺少 `async/await`、`String.padStart`、CSS Grid、`DecompressionStream` 等必需能力，页面脚本无法运行；请升级到 Windows 10/11（或至少在 Win7+ 上使用 Chrome/Edge 109） |
+| macOS / Linux | 支持 | Chrome / Edge 98+、Firefox 113+、Safari 16.4+（macOS） |
+| IE 11、IE 兼容模式、国产双核浏览器「兼容模式」 | **不支持** | 请改用 Chrome / Edge，或将双核浏览器切到「极速模式」并确认 Chromium 内核 ≥ 98 |
+
+> **Win7 用户排查提示**：不要使用系统自带的 IE11，也不要在 360 / QQ / 搜狗等浏览器的 IE 兼容模式下打开；请安装 Chrome 109 或 Edge 109（或 Firefox 115 ESR）后双击 HTML 打开。  
+> **项目实测范围**：自动化 E2E 在 Windows + 当前版 Microsoft Edge（Chromium）上执行；Windows 7 的 Chrome/Edge 109 与 XP 结论基于上述 Web 标准/API 最低版本核算。
+> 手机 / 平板端未适配，批量发票处理请使用桌面端 Chrome / Edge。
+
 ## 隐私保证
 
 - CSP 锁定 `connect-src 'none'`，业务外发请求数 = 0。
