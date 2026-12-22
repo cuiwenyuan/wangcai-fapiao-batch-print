@@ -10,17 +10,41 @@
 <body>
 <div class="wrap">
 <header>
-  <span class="kicker">__WCF_EDITION__</span>
-  <h1>旺财发票打印助手</h1>
-  <p class="tagline">文件不出本机 · 打开即用 · 中国数电发票（含火车票发票）批量合并打印</p>
-  <div class="privacy-strip">
-    <span>外发请求 <b id="wcf-outbound-count" class="ok-num">0</b></span>
-    <span>票据落盘写入 <b id="wcf-storage-writes" class="ok-num">0</b></span>
-    <button type="button" id="btn-selfcheck" class="pill-btn">隐私自检</button>
+  <div class="head-row">
+    <div class="head-title">
+      <h1>旺财发票打印助手</h1>
+      <span class="kicker">__WCF_EDITION__</span>
+    </div>
+    <div class="privacy-strip">
+      <span>外发请求 <b id="wcf-outbound-count" class="ok-num">0</b></span>
+      <span>票据落盘写入 <b id="wcf-storage-writes" class="ok-num">0</b></span>
+      <button type="button" id="btn-selfcheck" class="pill-btn">隐私自检</button>
+    </div>
   </div>
+  <p class="tagline">文件不出本机 · 打开即用 · 数电票、火车票、机票行程单、网约车、通行费、加油、医疗、机动车等发票批量合并 A4 打印</p>
 </header>
 
+<section id="panel-selfcheck" hidden>
+  <div class="panel-head">
+    <h3>隐私自检</h3>
+    <button type="button" id="btn-selfcheck-close" class="linkbtn">收起</button>
+  </div>
+  <p class="hint">本页面 CSP 锁定 <code>connect-src 'none'</code>，业务外发请求数应为 0。以下是运行时拦截记录：</p>
+  <ul id="wcf-intercept-list"><li class="empty">无拦截记录 · 外发计数 0</li></ul>
+  <h4>隐私矩阵</h4>
+  <table class="matrix">
+    <tr><th>功能</th><th>是否联网</th><th>是否落盘</th></tr>
+    <tr><td>文件导入</td><td>否</td><td>否（仅内存）</td></tr>
+    <tr><td>拼版 / 打印 / 导出</td><td>否</td><td>否（仅内存）</td></tr>
+    <tr><td>信息提取 / 查重 / 台账</td><td>否</td><td>否（仅内存）</td></tr>
+    <tr><td>页面资源加载</td><td>否（单文件内联）</td><td>否</td></tr>
+    <tr><td>本地 OCR 资源包（Ultra）</td><td>否（用户选择本地文件读入）</td><td>否（不写 IndexedDB 缓存）</td></tr>
+  </table>
+</section>
+
 <section id="panel-import">
+  <!--__WCF_OCR_PREP__-->
+  <h3 class="step" id="step-import" data-step="__WCF_STEP_IMPORT__"><span class="step-no">__WCF_STEP_IMPORT__</span>选择发票</h3>
   <div class="dropzone" id="dropzone">
     <div class="dz-title">拖入发票文件，或点击选择</div>
     <div class="dz-sub">支持数电发票 PDF / 火车票发票 · 单个 ≤__WCF_MAXMB__MB · 单批 ≤__WCF_MAXFILES__ 个 · 文件只在内存处理</div>
@@ -34,7 +58,8 @@
 
   <div class="list-head">
     <span>已导入 <b id="file-count">0</b> 个文件（<b id="file-pages">0</b> 页）</span>
-    <span>
+    <span class="list-tools">
+      <!--__WCF_SORT_CONTROL__-->
       <button type="button" id="btn-clear" class="linkbtn">清空</button>
     </span>
   </div>
@@ -43,7 +68,7 @@
 </section>
 
 <section id="panel-layout">
-  <h3>拼版设置</h3>
+  <h3 class="step" id="step-layout" data-step="__WCF_STEP_LAYOUT__"><span class="step-no">__WCF_STEP_LAYOUT__</span>拼版设置</h3>
   <div class="grid">
     <label>版面
       <select id="preset">
@@ -68,8 +93,8 @@
     <label>间隙(mm) <input type="number" id="gapMm" value="2" min="0" step="1"></label>
     <label>填充方式
       <select id="fitMode">
-        <option value="contain">适应（完整显示，留白）</option>
-        <option value="cover">放大（顶格填满，不切边）</option>
+        <option value="contain">适应（留白）</option>
+        <option value="cover">放大（顶格）</option>
         <option value="shrink">缩小（只缩不放）</option>
       </select>
     </label>
@@ -77,10 +102,11 @@
   </div>
   <div class="checks">
     <label><input type="checkbox" id="autoCrop" checked> 自动裁边（去掉票面空白）</label>
-    <label><input type="checkbox" id="cropLines"> 裁剪线</label>
-    <label><input type="checkbox" id="numbering"> 编号</label>
+    <label><input type="checkbox" id="cropLines" checked> 裁剪线</label>
+    <label><input type="checkbox" id="numbering" checked> 编号</label>
     <label><input type="checkbox" id="dup"> 一式两份</label>
   </div>
+  <h3 class="step" id="step-preview" data-step="__WCF_STEP_PREVIEW__"><span class="step-no">__WCF_STEP_PREVIEW__</span>生成预览与打印</h3>
   <div class="actions">
     <button type="button" id="btn-preview" class="btn primary">生成预览</button>
     <button type="button" id="btn-download" class="btn">下载 PDF</button>
@@ -103,21 +129,6 @@
     <iframe id="preview-frame" title="拼版预览"></iframe>
   </div>
   <!--__WCF_EXTRA_PANELS__-->
-</section>
-
-<section id="panel-selfcheck" hidden>
-  <h3>隐私自检</h3>
-  <p class="hint">本页面 CSP 锁定 <code>connect-src 'none'</code>，业务外发请求数应为 0。以下是运行时拦截记录：</p>
-  <ul id="wcf-intercept-list"><li class="empty">无拦截记录 · 外发计数 0</li></ul>
-  <h4>隐私矩阵</h4>
-  <table class="matrix">
-    <tr><th>功能</th><th>是否联网</th><th>是否落盘</th></tr>
-    <tr><td>文件导入</td><td>否</td><td>否（仅内存）</td></tr>
-    <tr><td>拼版 / 打印 / 导出</td><td>否</td><td>否（仅内存）</td></tr>
-    <tr><td>信息提取 / 查重 / 台账</td><td>否</td><td>否（仅内存）</td></tr>
-    <tr><td>页面资源加载</td><td>否（单文件内联）</td><td>否</td></tr>
-    <tr><td>本地 OCR 资源包（Ultra）</td><td>否（用户选择本地文件读入）</td><td>否（不写 IndexedDB 缓存）</td></tr>
-  </table>
 </section>
 
 <footer>旺财发票打印助手 · __WCF_EDITION__ · __WCF_VERSION__ · 单文件 / 零外发 / MIT</footer>

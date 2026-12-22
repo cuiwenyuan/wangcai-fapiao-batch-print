@@ -1,6 +1,6 @@
 # 旺财发票打印助手
 
-单文件 HTML 的隐私可验证**中国数电发票（含火车票发票）**批量合并打印工具。**四版本（Ultra > Pro > Standard > Lite）· 三档部署 · MIT**。
+单文件 HTML 的隐私可验证**中国发票批量合并 A4 打印**工具：覆盖数电普票/专票、铁路电子客票（火车票）、航空运输电子客票行程单、网约车、通行费、加油、医疗、机动车等常见票种，支持 PDF（主）、OFD、数电票 XML 与图片（PNG/JPG/WebP/HEIC；图片与无文本层扫描 PDF 由 Ultra 本地 OCR 识别）。**四版本（Ultra > Pro > Standard > Lite）· 三档部署 · MIT**。
 
 ## 快速开始
 
@@ -25,11 +25,11 @@ perl build.pl
 | 文件 | 版本 | 体积门禁 | 能力 |
 | --- | --- | --- | --- |
 | `wangcai-fapiao-batch-print-lite.html` | Lite 轻量版 | < 2MB | PDF 拼版（2/3/4/6/10 合 1 + 自定义行列）、裁剪线/编号、打印/下载、CSP + 隐私自检 |
-| `wangcai-fapiao-batch-print-standard.html` | Standard 标准版 | < 5MB | Lite + 信息提取（含火车票字段）、查重、报销单、CSV/财务台账（原三表 + 报税分类汇总，含报税与报销双分类、项目名称列）、数电票 XML/OFD/图片 |
+| `wangcai-fapiao-batch-print-standard.html` | Standard 标准版 | < 5MB | Lite + 信息提取（数电票、铁路/航空/网约车等票种字段、报税与报销双分类）、查重、报销单、CSV/财务四表 Excel、数电票 XML/OFD 入账识别、图片入清单、「疑似非发票」特征提示（不阻断） |
 | `wangcai-fapiao-batch-print-pro.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、完整财务交付；OFD 走页面图像路线 |
-| `wangcai-fapiao-batch-print-ultra.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD）+ 「疑似非发票」特征提示（不阻断），零联网、零缓存；单文件/单批上限最高 |
+| `wangcai-fapiao-batch-print-ultra.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件/单批上限最高 |
 
-> 实际体积：Lite ≈ 0.59MB，Standard ≈ 0.62MB，Pro ≈ 0.62MB，Ultra 主 HTML ≈ 0.73MB + `wcf-ocr-pack.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
+> 实际体积：Lite ≈ 0.60MB，Standard ≈ 0.64MB，Pro ≈ 0.64MB，Ultra 主 HTML ≈ 0.74MB + `wcf-ocr-pack.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
 
 ## 三档部署
 

@@ -497,6 +497,18 @@ function makePack(entries, version = 1) {
     pdfCalls.length + ':' + (pdfCalls[0] && pdfCalls[0].data === pdfBytes));
   ok('ocr worker uses decompressed core', /^blob:/.test(ocrCalls[0].opts.workerPath));
 
+  // 审查回归：行业大类词不得误判为打车；航空票不被 isRide 阻断；异常边距不产生 NaN 坐标
+  const bus = WCF.Extract.parseText('电子发票（普通发票） *交通运输服务*公交客运服务费 ¥10.00');
+  ok('bus not misclassified as ride', bus.category === '交通-公交客运' && bus.isRide === false, bus.category);
+  const freight = WCF.Extract.parseText('电子发票 *交通运输服务*货物运输服务 ¥300.00');
+  ok('freight not misclassified as ride', freight.category === '交通-货运' && freight.isRide === false, freight.category);
+  const flight2 = WCF.Extract.parseText('航空运输电子客票行程单 民航 航班 CA1234 票价 ¥500.00');
+  ok('flight not blocked by transport category', flight2.isFlight === true && flight2.category === '交通-飞机', flight2.category);
+  const xmlRide = WCF.Formats.xmlToRecord('<r><项目名称>*交通运输服务*公交客运</项目名称><价税合计>10.00</价税合计></r>');
+  ok('xml bus not ride', xmlRide.isRide === false && xmlRide.category === '交通-公交客运', String(xmlRide.category));
+  const degenerate = WCF.Layout.compute({ pageCount: 2, rows: 2, cols: 2, marginMm: 500, gapMm: 100 });
+  ok('layout clamps negative cell', degenerate.cellW > 0 && degenerate.cellH > 0 && isFinite(degenerate.cells[0].y), JSON.stringify(degenerate.cells[0]));
+
   console.log(out.join('\n'));
   console.log(`\nTOTAL pass=${pass} fail=${fail}`);
   process.exit(fail ? 1 : 0);

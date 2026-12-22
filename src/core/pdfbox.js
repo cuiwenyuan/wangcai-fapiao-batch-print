@@ -7,10 +7,12 @@
 
   /* 从页面内容流取回解码后的文本（支持 Contents 为单流或流数组） */
   function contentText(doc, page) {
+    /* 文本提取与内容框检测都要读同一页内容流：解码结果缓存到页对象，避免重复 inflate + 字节转字符串 */
+    if (page && page.__wcfContentText !== undefined) return page.__wcfContentText;
     var PDFLib = global.PDFLib;
     var Name = PDFLib.PDFName.of('Contents');
     var raw = page.node.get(Name);
-    if (raw == null) return '';
+    if (raw == null) return (page.__wcfContentText = '');
     var obj = doc.context.lookup(raw);
     var streams = [];
     if (obj instanceof PDFLib.PDFArray) {
@@ -29,7 +31,7 @@
       } catch (e) { continue; }
       out += bytesToString(bytes) + '\n';
     }
-    return out;
+    return (page.__wcfContentText = out);
   }
 
   function bytesToString(bytes) {

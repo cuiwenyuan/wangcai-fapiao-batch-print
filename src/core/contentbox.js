@@ -78,26 +78,34 @@
    * @returns {Promise<Array>}
    */
   async function detectAll(bytes) {
-    var boxes = [], doc = null, pdoc = null;
-    if (global.PDFLib && WCF.PdfBox && WCF.PdfBox.detectFromDoc) {
-      try { doc = await global.PDFLib.PDFDocument.load(bytes); }
-      catch (e) { doc = null; }
+    var doc = null;
+    if (global.PDFLib) {
+      try { doc = await global.PDFLib.PDFDocument.load(bytes, { objectsPerTick: 1000 }); } catch (e) { doc = null; }
     }
-    var pageCount = doc ? doc.getPageCount() : 0;
-    if (!pageCount) {
-      if (!global.pdfjsLib) return [];
-      try {
-        pdoc = await global.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
-        pageCount = pdoc.numPages;
-      } catch (e) { return []; }
-    }
+    if (doc) return detectAllFromDoc(doc, bytes);
+    /* pdf-lib 无法解析（损坏/加密）时用 pdf.js 取页数并逐页 canvas 兜底 */
+    if (!global.pdfjsLib) return [];
+    var pdoc = null, boxes = [], pageCount = 0;
+    try {
+      pdoc = await global.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+      pageCount = pdoc.numPages;
+    } catch (e) { return []; }
+    for (var pn = 1; pn <= pageCount; pn++) boxes.push(await detectPageByCanvas(pdoc, pn, 1.2));
+    if (pdoc.destroy) pdoc.destroy();
+    return boxes;
+  }
+
+  /** 从已加载的 pdf-lib 文档检测每页内容框（调用方复用同一份文档，省去重复解析） */
+  async function detectAllFromDoc(doc, bytes) {
+    var boxes = [], pdoc = null;
+    if (!doc) return [];
+    var pageCount = doc.getPageCount();
     for (var pn = 1; pn <= pageCount; pn++) {
       var box = null;
-      if (doc) {
-        try { box = await WCF.PdfBox.detectFromDoc(doc, pn); } catch (e) { box = null; }
-      }
+      try { box = await WCF.PdfBox.detectFromDoc(doc, pn); } catch (e) { box = null; }
       if (!sane(box) && global.pdfjsLib) {
         if (!pdoc) {
+          if (!bytes) break;
           try { pdoc = await global.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise; }
           catch (e) { pdoc = null; }
         }
@@ -112,6 +120,7 @@
 
   WCF.ContentBox = {
     detectAll: detectAll,
+    detectAllFromDoc: detectAllFromDoc,
     detectByCanvas: detectByCanvas,
     scanBox: scanBox,
     sane: sane

@@ -221,7 +221,12 @@
 
   /* pdf.js 只在扫描 PDF OCR 时才需要：从本地资源包按需注入，不内联进 Ultra 主 HTML。 */
   function ensurePdfJs() {
-    if (global.pdfjsLib) return Promise.resolve(true);
+    /* 重新加载资源包后 dispose() 已撤销旧 worker Blob URL；
+       pdf.js 全局对象仍在，必须重新指向新包里的 worker 才能继续识别扫描 PDF */
+    if (global.pdfjsLib) {
+      if (!pdfWorkerUrl && packMap) return configurePdfWorker().then(function () { return true; });
+      return Promise.resolve(true);
+    }
     if (!packMap || typeof document === 'undefined') return Promise.resolve(false);
     if (!pdfLibPromise) {
       pdfLibPromise = (async function () {

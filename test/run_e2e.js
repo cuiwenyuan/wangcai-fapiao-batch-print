@@ -36,6 +36,10 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
       ok(`${ed} no page errors`, errors.length === 0, errors.join(' | '));
       const outbound = await page.locator('#wcf-outbound-count').textContent();
       ok(`${ed} outbound=0 on load`, outbound.trim() === '0', outbound);
+      const emptyDisabled = await page.evaluate(() =>
+        ['btn-preview', 'btn-download', 'btn-print', 'btn-csv', 'btn-excel', 'btn-reimburse']
+          .every(id => { const e = document.getElementById(id); return !e || e.disabled; }));
+      ok(`${ed} actions disabled when empty`, emptyDisabled);
 
       if (ed === 'lite') {
         const files = [1, 2, 3, 4].map(i => path.join(ROOT, `test/fixtures/invoice-${i}.pdf`));
@@ -43,6 +47,9 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         await page.waitForTimeout(800);
         const count = await page.locator('#file-count').textContent();
         ok('lite import 4 files', count.trim() === '4', count);
+        const enabledAfterImport = await page.evaluate(() =>
+          ['btn-preview', 'btn-download', 'btn-print'].every(id => !document.getElementById(id).disabled));
+        ok('lite actions enabled after import', enabledAfterImport);
         await page.click('#btn-preview');
         await page.waitForTimeout(1500);
         const hidden = await page.locator('#preview-box').getAttribute('hidden');

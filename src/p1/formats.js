@@ -61,8 +61,9 @@
       fuelFee: asAmount(pick(['燃油附加费', 'FuelSurcharge'])),
       civilFund: asAmount(pick(['民航发展基金', 'CivilAviationFund'])),
       vin: pick(['车辆识别代号', '车架号码', 'VIN']),
+      /* 与 extract.js 同口径：行业大类词不能作为打车/火车票的判据 */
       isTrain: /铁路电子客票|中国铁路|铁路旅客|火车票|车次/.test(raw),
-      isRide: /滴滴|出租车|网约车|旅客运输服务|出行人/.test(raw),
+      isRide: /滴滴|出租车|网约车|出行人|打车|代驾/.test(raw),
       isFlight: /航空运输电子客票行程单|电子行程单|航班|民航/.test(raw),
       category: category,
       source: 'xml'

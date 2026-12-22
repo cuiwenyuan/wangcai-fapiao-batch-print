@@ -26,9 +26,32 @@
     box.appendChild(d);
   }
 
+  /* 无文件时禁用所有依赖发票的操作按钮，避免空列表仍能下载/导出/打印 */
+  function syncActionButtons() {
+    var has = files.length > 0;
+    ['btn-preview', 'btn-download', 'btn-print', 'btn-preview-print',
+      'btn-csv', 'btn-excel', 'btn-reimburse'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.disabled = !has;
+      if (!has) el.title = '请先导入发票文件';
+      else el.removeAttribute('title');
+    });
+  }
+
+  /* 分版本步骤引导完成态：数字由 data-step 提供，完成后变绿勾 */
+  function updateStep(id, done) {
+    var el = $(id);
+    if (!el) return;
+    el.classList.toggle('done', !!done);
+    var no = el.querySelector('.step-no');
+    if (no) no.textContent = done ? '✓' : (el.getAttribute('data-step') || '');
+  }
+
   /* 作废最近拼版结果与预览（文件/选项/排序/清空变化后调用，避免下载/打印旧 PDF） */
   function invalidateMerged() {
     mergedBytes = null;
+    updateStep('step-preview', false);
     if (previewUrl) {
       try { URL.revokeObjectURL(previewUrl); } catch (e) {}
       previewUrl = null;
@@ -68,6 +91,8 @@
     });
     $('file-count').textContent = String(files.length);
     $('file-pages').textContent = String(pages);
+    updateStep('step-import', files.length > 0);
+    syncActionButtons();
     updateEstimate();
   }
 
@@ -100,6 +125,11 @@
     var added = [];
     for (var i = 0; i < incoming.length; i++) {
       if (e !== epoch) return;
+      /* importer 的批量上限在入队时检查；队列串行执行期间文件数可能已变化，这里再兜一次 */
+      if (files.length >= WCF.LIMITS.maxFiles) {
+        addError('超过单批 ' + WCF.LIMITS.maxFiles + ' 个上限，超出部分已忽略');
+        break;
+      }
       var f = incoming[i];
       try {
         var buf = await f.arrayBuffer();
@@ -122,13 +152,16 @@
     assessBatch(added);
     recomputeDuplicates();
     renderList();
-    setStatus(files.length + ' 个文件已就绪');
+    var previewStep = $('step-preview');
+    var stepNo = previewStep ? (previewStep.getAttribute('data-step') || '3') : '3';
+    setStatus(files.length + ' 个文件已就绪 · 下一步点「' + stepNo + ' 生成预览」');
   }
 
   /* 提示不阻断：标记「疑似非发票」，文件仍保留在清单中，可手动删除或继续拼版/导出 */
   function assessBatch(list) {
     if (!WCF.FEATURES.extract || !WCF.Extract || !WCF.Extract.assess) return;
     list.forEach(function (f) {
+      if (f.skipAssess) return; /* OCR 未就绪/无文本：不能据此判定非发票 */
       var a = WCF.Extract.assess(f.record, f.text, f.name);
       f.assessment = a;
       f.suspect = a.status === 'suspect';
@@ -150,10 +183,7 @@
   }
 
   /* 仅处理本批新增文件，避免每次导入都全量重跑识别/重复报错 */
-  async function extractFiles(list, e) {
-    for (var i = 0; i < list.length; i++) {
-      if (e !== epoch) return;
-      var f = list[i];
+  async function extractOne(f, e) {
       var lower = (f.name || '').toLowerCase();
       f.text = '';
       if (/\.ofd$/.test(lower)) {
@@ -191,7 +221,11 @@
           addError(f.name + '：XML 解析失败 ' + ((e && e.message) || e));
         }
       } else if (/\.(png|jpe?g|webp|heic)$/.test(lower) && WCF.FEATURES.ocr && WCF.OCR) {
-        if (!WCF.OCR.isReady()) addError(f.name + '：图片 OCR 需要先加载本地 OCR 资源包');
+        if (!WCF.OCR.isReady()) {
+          f.record.noText = true;
+          f.skipAssess = true; /* 未识别不能推断「非发票」 */
+          addError(f.name + '：图片 OCR 需要先加载本地 OCR 资源包');
+        }
         else {
           try {
             var mime = /\.png$/.test(lower) ? 'image/png' : /\.jpe?g$/.test(lower) ? 'image/jpeg' : /\.webp$/.test(lower) ? 'image/webp' : 'image/heic';
@@ -201,9 +235,12 @@
           } catch (e) { addError(f.name + '：图片 OCR 失败 ' + ((e && e.message) || e)); }
         }
       } else if (/\.pdf$/.test(lower) && WCF.PdfText) {
+        /* 每份 PDF 只解析一次：文本提取、裁边检测、拼版共用同一 PDFDocument */
+        try { f.pdfDoc = await WCF.PdfText.load(f.bytes); }
+        catch (err) { f.record.noText = true; return; }
         if (WCF.FEATURES.extract && WCF.Extract) {
           try {
-            var info = await WCF.PdfText.inspect(f.bytes);
+            var info = WCF.PdfText.inspectDoc(f.pdfDoc);
             var pdfText = info.text;
             if (!pdfText && WCF.FEATURES.ocr && WCF.OCR && WCF.OCR.isReady()) {
               try { pdfText = await WCF.OCR.recognizePdf(f.bytes); }
@@ -226,10 +263,22 @@
           }
         } else {
           /* Lite 不做识别，但仍统计页数供列表与预计张数使用 */
-          try { f.record.pageCount = (await WCF.PdfText.countPages(f.bytes)) || 1; }
+          try { f.record.pageCount = WCF.PdfText.countPagesDoc(f.pdfDoc) || 1; }
           catch (e) { f.record.noText = true; }
         }
       }
+  }
+
+  /* PDF 解析互不依赖可并发；OCR/图片/OFD 共用单个 worker，保持串行避免交错 */
+  async function extractFiles(list, e) {
+    var pdfs = [], others = [];
+    list.forEach(function (f) {
+      (/\.pdf$/i.test(f.name || '') ? pdfs : others).push(f);
+    });
+    await Promise.all(pdfs.map(function (f) { return e === epoch ? extractOne(f, e) : null; }));
+    for (var i = 0; i < others.length; i++) {
+      if (e !== epoch) return;
+      await extractOne(others[i], e);
     }
   }
 
@@ -299,7 +348,7 @@
     for (var i = 0; i < files.length; i++) {
       var f = files[i], lower = (f.name || '').toLowerCase();
       if (/\.pdf$/.test(lower)) {
-        docs.push({ bytes: f.bytes, name: f.name, boxes: f.boxes });
+        docs.push({ bytes: f.bytes, name: f.name, boxes: f.boxes, doc: f.pdfDoc });
       } else if (/\.(png|jpe?g|webp|heic)$/.test(lower) && WCF.FEATURES.formats && WCF.Formats && global.PDFLib) {
         try {
           /* 图片转 PDF 只做一次：预览/下载/打印复用同一份字节，避免重复解码与编码 */
@@ -320,11 +369,12 @@
     var need = files.filter(function (f) { return /\.pdf$/i.test(f.name) && !f.boxes; });
     if (!need.length) return;
     setStatus('正在识别发票内容边界…');
-    for (var i = 0; i < need.length; i++) {
-      var f = need[i];
-      try { f.boxes = await WCF.ContentBox.detectAll(f.bytes); }
-      catch (e) { f.boxes = []; }
-    }
+    await Promise.all(need.map(async function (f) {
+      try {
+        if (!f.pdfDoc) f.pdfDoc = await WCF.PdfText.load(f.bytes);
+        f.boxes = await WCF.ContentBox.detectAllFromDoc(f.pdfDoc, f.bytes);
+      } catch (e) { f.boxes = []; }
+    }));
   }
 
   function build() {
@@ -351,7 +401,7 @@
       var bytes = await WCF.PdfEngine.merge(docs, opts);
       if (e !== epoch) return null;
       mergedBytes = bytes;
-      setStatus('拼版完成 · ' + WCF.fmtSize(mergedBytes.length));
+      setStatus('拼版完成 · ' + WCF.fmtSize(mergedBytes.length) + ' · 可下载 PDF / 直接打印');
       return mergedBytes;
     } catch (err) {
       if (e === epoch) setStatus('拼版失败：' + err.message, true);
@@ -367,6 +417,7 @@
     frame.src = previewUrl;
     box.hidden = false;
     $('preview-meta').textContent = '（打印请用右侧按钮，设置见「打印设置」）';
+    updateStep('step-preview', true);
   }
 
   function bindPreset() {
@@ -391,11 +442,15 @@
   function bindFinancial() {
     if (!WCF.FEATURES.extract) return;
     $('btn-csv') && $('btn-csv').addEventListener('click', function () {
+      if (!files.length) { setStatus('请先导入发票文件', true); return; }
       WCF.CSV.download(files.map(function (f) { return f.record; }));
+      updateStep('step-finance', true);
     });
     $('btn-excel') && $('btn-excel').addEventListener('click', function () {
+      if (!files.length) { setStatus('请先导入发票文件', true); return; }
       WCF.Excel.download(files.map(function (f) { return f.record; }),
         files.map(function (f) { return f.flag; }));
+      updateStep('step-finance', true);
     });
     /* 排序：下拉选择即触发；按记录字段排序（文件对象本身只有 name，date/amount 在 record 内） */
     $('sort-key') && $('sort-key').addEventListener('change', function () {
@@ -424,6 +479,7 @@
         if (e !== epoch) return;
         mergedBytes = bytes;
         showPreview(mergedBytes);
+        updateStep('step-finance', true);
         setStatus('报销单已生成 · ' + WCF.fmtSize(mergedBytes.length));
       } catch (err) {
         if (e === epoch) setStatus('生成报销单失败：' + err.message, true);
@@ -443,6 +499,7 @@
         setStatus('正在加载本地 OCR 资源包…');
         await WCF.OCR.loadPack(await f.arrayBuffer());
         if (status) status.textContent = '已加载：' + f.name;
+        updateStep('step-ocr', true);
         setStatus('OCR 资源包已加载（零外发）');
       } catch (e) {
         if (status) status.textContent = '加载失败';
@@ -499,6 +556,10 @@
     $('btn-selfcheck').addEventListener('click', function () {
       var p = $('panel-selfcheck'); p.hidden = !p.hidden;
       WCF.Privacy.renderPanel();
+      if (!p.hidden && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('btn-selfcheck-close') && $('btn-selfcheck-close').addEventListener('click', function () {
+      $('panel-selfcheck').hidden = true;
     });
     bindPreset();
     bindFinancial();

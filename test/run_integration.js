@@ -15,7 +15,7 @@ sandbox.__report = (name, cond, detail) => ok(name, cond, detail);
 vm.createContext(sandbox);
 
 vm.runInContext(fs.readFileSync(path.join(ROOT, '.build/vendor/pdf-lib.min.js'), 'utf8'), sandbox);
-for (const m of ['src/core/util.js', 'src/core/layout.js', 'src/core/crop.js', 'src/core/pdfbox.js', 'src/core/contentbox.js', 'src/core/pdfengine.js', 'src/p1/extract.js', 'src/p1/reimburse.js']) {
+for (const m of ['src/core/util.js', 'src/core/layout.js', 'src/core/crop.js', 'src/core/pdfbox.js', 'src/core/pdftext.js', 'src/core/contentbox.js', 'src/core/pdfengine.js', 'src/p1/extract.js', 'src/p1/reimburse.js']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, m), 'utf8'), sandbox, { filename: m });
 }
 
@@ -131,6 +131,16 @@ const driver = `
     const lodging2 = rdata2.rows.find(x => x[0] === '住宿费');
     __report('reimburse 交通费含加油和机票', traffic2 && traffic2[1] === 400, JSON.stringify(rdata2.rows));
     __report('reimburse 住宿费单列', lodging2 && lodging2[1] === 200, JSON.stringify(rdata2.rows));
+
+    // 文档复用：一份 PDF 只解析一次，文本提取/裁边/拼版共用同一 PDFDocument
+    const cached = await WCF.PdfText.load(FIXTURE_BYTES);
+    const info = WCF.PdfText.inspectDoc(cached);
+    const cachedBoxes = await WCF.ContentBox.detectAllFromDoc(cached, FIXTURE_BYTES);
+    __report('cached doc inspect', info.pageCount >= 1 && typeof info.text === 'string', JSON.stringify(info.pageCount));
+    __report('cached doc boxes', Array.isArray(cachedBoxes) && cachedBoxes.length === info.pageCount, JSON.stringify(cachedBoxes.length));
+    const cachedMerged = await WCF.PdfEngine.merge([{ bytes: FIXTURE_BYTES, doc: cached, boxes: cachedBoxes, name: 'cached.pdf' }], { rows: 2, cols: 2, cropLines: true, numbering: true });
+    const cachedOutDoc = await PL.PDFDocument.load(cachedMerged);
+    __report('cached doc merge', cachedOutDoc.getPageCount() === 1, '' + cachedOutDoc.getPageCount());
   } catch (e) {
     __report('pdf merge flow', false, e.message);
   }

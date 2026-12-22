@@ -1,4 +1,4 @@
-/* 财务三表 Excel 导出（FR-12）：明细台账 + 费用分类汇总 + 查重核查表
+/* 财务四表 Excel 导出（FR-12）：明细台账 + 报销分类汇总 + 报税分类汇总 + 查重核查表
  * 生成极简 XLSX（内联，不依赖 SheetJS）：用 SpreadsheetML 2003 XML，
  * 浏览器可下载为 .xls，Excel/WPS 可直接打开，体积近乎为零。 */
 (function (global) {
@@ -35,7 +35,7 @@
       (r.isTrain ? '铁路电子客票' : (r.isRide ? '打车发票' : '增值税数电票'));
   }
 
-  /** 生成三表工作簿 XML 字符串 */
+  /** 生成四表工作簿 XML 字符串 */
   function buildWorkbook(records, flags) {
     var detail = records.map(function (r, i) {
       return [i + 1, r.date || '', r.number || '', r.seller || '', r.amount == null ? '' : r.amount,

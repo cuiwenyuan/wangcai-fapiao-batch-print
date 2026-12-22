@@ -40,6 +40,7 @@ my %EDITIONS = (
         accept => '.pdf',
         features => { extract => 0, formats => 0, pro => 0 },
         limits => { mb => 2, files => 20 },
+        steps => { import => 1, layout => 2, preview => 3 },
         extra_html => '',
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js core/app.js)],
         libs => ['pdf-lib'],
@@ -50,14 +51,13 @@ my %EDITIONS = (
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp',
         features => { extract => 1, formats => 1, pro => 0 },
         limits => { mb => 10, files => 100 },
+        steps => { import => 1, layout => 2, preview => 3, finance => 4 },
         extra_html => <<'HTML',
 <div class="xpanel">
-  <h4>财务交付（Standard）</h4>
+  <h3 class="step" id="step-finance" data-step="__WCF_STEP_FINANCE__"><span class="step-no">__WCF_STEP_FINANCE__</span>财务交付（Standard）</h3>
   <div class="actions">
     <button type="button" id="btn-csv" class="btn">导出 CSV</button>
-    <button type="button" id="btn-excel" class="btn">财务三表 Excel</button>
-    <span class="sel-label">排序</span>
-    <select id="sort-key"><option value="date">按日期</option><option value="amount">按金额</option><option value="name">按文件名</option></select>
+    <button type="button" id="btn-excel" class="btn">财务四表 Excel</button>
     <span class="sel-label">报销单模板</span>
     <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
     <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
@@ -76,14 +76,13 @@ HTML
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
         features => { extract => 1, formats => 1, pro => 1 },
         limits => { mb => 25, files => 300 },
+        steps => { import => 1, layout => 2, preview => 3, finance => 4 },
         extra_html => <<'HTML',
 <div class="xpanel">
-  <h4>财务交付（Pro）</h4>
+  <h3 class="step" id="step-finance" data-step="__WCF_STEP_FINANCE__"><span class="step-no">__WCF_STEP_FINANCE__</span>财务交付（Pro）</h3>
   <div class="actions">
     <button type="button" id="btn-csv" class="btn">导出 CSV</button>
-    <button type="button" id="btn-excel" class="btn">财务三表 Excel</button>
-    <span class="sel-label">排序</span>
-    <select id="sort-key"><option value="date">按日期</option><option value="amount">按金额</option><option value="name">按文件名</option></select>
+    <button type="button" id="btn-excel" class="btn">财务四表 Excel</button>
     <span class="sel-label">报销单模板</span>
     <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
     <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
@@ -102,28 +101,29 @@ HTML
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
         features => { extract => 1, formats => 1, pro => 1, ofd => 1, ocr => 1 },
         limits => { mb => 50, files => 500 },
+        steps => { ocr => 1, import => 2, layout => 3, preview => 4, finance => 5 },
+        pre_html => <<'HTML',
+<div class="ocr-prep step" id="step-ocr" data-step="__WCF_STEP_OCR__">
+  <h3 class="step ocr-prep-head"><span class="step-no">__WCF_STEP_OCR__</span>加载本地 OCR 资源包<span class="pill cat">可选前置</span></h3>
+  <div class="actions">
+    <button type="button" id="btn-load-ocr-pack" class="btn">加载本地 OCR 资源包</button>
+    <input type="file" id="ocr-pack-input" accept=".wcfpack" hidden>
+    <span id="ocr-pack-status" class="hint">未加载 · 本地读入，不联网</span>
+  </div>
+  <p class="hint">OFD 字段识别；图片型 OFD、图片发票与无文本层 PDF 加载资源包后走本地 OCR，不写缓存、不联网。打印仍请从税务系统另存官方 PDF。</p>
+</div>
+HTML
         extra_html => <<'HTML',
 <div class="xpanel">
-  <h4>财务交付（Ultra）</h4>
+  <h3 class="step" id="step-finance" data-step="__WCF_STEP_FINANCE__"><span class="step-no">__WCF_STEP_FINANCE__</span>财务交付（Ultra）</h3>
   <div class="actions">
     <button type="button" id="btn-csv" class="btn">导出 CSV</button>
-    <button type="button" id="btn-excel" class="btn">财务三表 Excel</button>
-    <span class="sel-label">排序</span>
-    <select id="sort-key"><option value="date">按日期</option><option value="amount">按金额</option><option value="name">按文件名</option></select>
+    <button type="button" id="btn-excel" class="btn">财务四表 Excel</button>
     <span class="sel-label">报销单模板</span>
     <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
     <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
   </div>
-  <p class="hint">Ultra 包含 Pro 全部财务能力：CSV、Excel 三表、排序、报销单与发票合并打印。</p>
-</div>
-<div class="xpanel">
-  <h4>OFD / 扫描票 OCR（Ultra）</h4>
-  <div class="actions">
-    <button type="button" id="btn-load-ocr-pack" class="btn">加载本地 OCR 资源包</button>
-    <input type="file" id="ocr-pack-input" accept=".wcfpack" hidden>
-    <span id="ocr-pack-status" class="hint">未加载 · 资源包本地读入，不联网</span>
-  </div>
-  <p class="hint">Ultra：OFD 字段识别；图片型 OFD、图片发票与无文本层 PDF 在加载资源包后走本地 OCR。OCR 不写缓存、不联网；未检测到发票特征时标记「疑似非发票」并提示，文件仍保留可手动删除；打印仍请从税务系统另存官方 PDF。</p>
+  <p class="hint">Ultra 包含 Pro 全部财务能力：CSV、财务四表 Excel、排序（列表头）、报销单与发票合并打印。</p>
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
@@ -155,14 +155,24 @@ for my $ed (qw(lite standard pro ultra)) {
         $ed_shell =~ s/[ \t]*<label><input type="checkbox" id="dup"> 一式两份<\/label>\r?\n//;
     }
     my $html = $ed_shell;
+    my $sort_html = $e->{features}{extract}
+        ? '<span class="sel-label">排序</span><select id="sort-key"><option value="date">按日期</option><option value="amount">按金额</option><option value="name">按文件名</option></select>'
+        : '';
+    my $pre_html = $e->{pre_html} || '';
     $html =~ s{/\*__WCF_CSS__\*/}{$css};
     $html =~ s{/\*__WCF_JS__\*/}{$lib_js\n$app_js};
     $html =~ s{<!--__WCF_EXTRA_PANELS__-->}{$e->{extra_html}}g;
+    $html =~ s{<!--__WCF_OCR_PREP__-->}{$pre_html}g;
+    $html =~ s{<!--__WCF_SORT_CONTROL__-->}{$sort_html}g;
     $html =~ s/__WCF_EDITION__/$e->{label}/g;
     $html =~ s/__WCF_VERSION__/$VER/g;
     $html =~ s/__WCF_ACCEPT__/$e->{accept}/g;
     $html =~ s/__WCF_MAXMB__/$e->{limits}{mb}/g;
     $html =~ s/__WCF_MAXFILES__/$e->{limits}{files}/g;
+    for my $k (qw(import layout preview finance ocr)) {
+        my $n = $e->{steps}{$k} || '';
+        $html =~ s/__WCF_STEP_\U$k\E__/$n/g;
+    }
 
     my $out = "dist/wangcai-fapiao-batch-print-$ed.html";
     writef($out, $html);

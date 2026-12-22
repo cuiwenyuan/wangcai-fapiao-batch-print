@@ -48,8 +48,9 @@
 
     var availW = pageW - 2 * marginPt - (cols - 1) * gapPt;
     var availH = pageH - 2 * marginPt - topOff - (rows - 1) * gapPt;
-    var cellW = availW / cols;
-    var cellH = availH / rows;
+    /* 边距/间隙输入过大时 avail 可能为负；夹到 1pt 防止 drawPage 出现 NaN/负尺寸整页空白 */
+    var cellW = Math.max(1, availW) / cols;
+    var cellH = Math.max(1, availH) / rows;
 
     var cells = [];
     for (var i = 0; i < (o.pageCount | 0); i++) {

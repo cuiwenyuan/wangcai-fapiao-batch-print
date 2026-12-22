@@ -404,13 +404,15 @@
     return extractTextFromStream(doc, src, resources, 0);
   }
 
-  /**
-   * 提取 PDF 文本与页数（只取第一页文本，与既有识别行为一致）。
-   * @param {Uint8Array} bytes
-   * @returns {Promise<{pageCount:number,text:string}>}
-   */
-  async function inspect(bytes) {
-    var doc = await lib().PDFDocument.load(bytes);
+  /** 解析一次 PDF，供文本提取/裁边/拼版共用，避免同一文件被 PDFDocument.load 三次 */
+  async function load(bytes) {
+    /* objectsPerTick 默认 50 会在解析每个对象后让出事件循环（浏览器 setTimeout 最小 4ms），
+       批量发票时累积成百毫秒；1000 在不阻塞 UI 的前提下大幅减少让出次数 */
+    return await lib().PDFDocument.load(bytes, { objectsPerTick: 1000 });
+  }
+
+  /** 从已加载文档提取文本与页数（只取第一页文本，与既有识别行为一致） */
+  function inspectDoc(doc) {
     var n = doc.getPageCount();
     var text = '';
     if (n > 0) {
@@ -419,13 +421,21 @@
     return { pageCount: n, text: text };
   }
 
+  /**
+   * 提取 PDF 文本与页数。
+   * @param {Uint8Array} bytes
+   * @returns {Promise<{pageCount:number,text:string}>}
+   */
+  async function inspect(bytes) { return inspectDoc(await load(bytes)); }
+
   /** 只统计页数（Lite 无识别时用于列表/估算） */
-  async function countPages(bytes) {
-    var doc = await lib().PDFDocument.load(bytes);
-    return doc.getPageCount();
-  }
+  function countPagesDoc(doc) { return doc.getPageCount(); }
+  async function countPages(bytes) { return countPagesDoc(await load(bytes)); }
 
   WCF.PdfText = {
+    load: load,
+    inspectDoc: inspectDoc,
+    countPagesDoc: countPagesDoc,
     inspect: inspect,
     countPages: countPages,
     extractPageText: extractPageText,
