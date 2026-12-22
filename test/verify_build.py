@@ -58,7 +58,7 @@ for ed in EDITS:
     ok(ed + ' no external resource URL', not ext, str(ext[:3]))
     ok(ed + ' footer info & top version',
        ('href="%s"' % OFFICIAL_URL) in s and 'target="_blank"' in s
-       and '反馈建议微信：cuiwenyuan1024' in s
+       and '客服微信：cuiwenyuan1024' in s
        and ('（%s）' % EDITION_PRICES[ed]) in s
        and re.search(r'<span class="kicker">[^<]+ · v\d+(?:\.\d+)+</span>', s) is not None)
 
