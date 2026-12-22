@@ -422,15 +422,16 @@
         reasons: ['无可识别文本'], weak: [] };
     }
     var inText = function (v) { return v != null && s.indexOf(String(v)) >= 0; };
-    if (/发票|电子客票|行程单|旅客运输服务|铁路旅客运输|网约车/i.test(s)) reasons.push('票据标题');
-    if (rec.number && inText(rec.number)) reasons.push('发票号码');
-    if (rec.code && inText(rec.code)) reasons.push('发票代码');
-    if (rec.amount != null && /价税合计|合计金额|小写|税额|票价/.test(s)) reasons.push('合计金额');
+    var strong = [];
+    if (/发票|电子客票|行程单|旅客运输服务|铁路旅客运输|网约车/i.test(s)) { reasons.push('票据标题'); strong.push('票据标题'); }
+    if (rec.number && inText(rec.number)) { reasons.push('发票号码'); strong.push('发票号码'); }
+    if (rec.code && inText(rec.code)) { reasons.push('发票代码'); strong.push('发票代码'); }
+    if (rec.amount != null && /价税合计|合计金额|小写|税额|票价/.test(s)) { reasons.push('合计金额'); strong.push('合计金额'); }
     if (rec.date && /开票日期|开票时间|开具日期/.test(s)) reasons.push('开票日期');
     if (rec.seller || rec.buyer) reasons.push('销方/购买方');
     var isIdNumber = /(?:公民身份号码|身份证号?|身份号码)[：:\s]*\d{17}[\dXx]/i.test(s);
     if (!isIdNumber && /[0-9A-HJ-NPQRTUWXY]{18}/.test(s)) reasons.push('统一社会信用代码');
-    if (rec.source === 'xml' || rec.source === 'ofd') reasons.push('结构化票据');
+    if (rec.source === 'xml' || rec.source === 'ofd') { reasons.push('结构化票据'); strong.push('结构化票据'); }
 
     var weak = [];
     if (/发票|电子客票|行程单|invoice|fapiao/i.test(base)) weak.push('文件名含票据字样');
@@ -438,7 +439,12 @@
 
     var n = reasons.length;
     var status, isInvoice, confidence;
-    if (n >= 2) {
+    if (rec.source === 'ocr' && !strong.length && !weak.length) {
+      /* 图片/扫描件 OCR：只识别出信用代码、日期或普通文字（无发票标题/号码/金额）时，
+         不能仅凭泛化特征当作发票，也不保留猜测的项目/分类，直接判为疑似非发票 */
+      status = 'suspect'; isInvoice = false; confidence = 0;
+      reasons.push('OCR 未识别到发票标题/号码/金额');
+    } else if (n >= 2) {
       status = 'invoice'; isInvoice = true;
       confidence = n >= 4 ? 95 : (n === 3 ? 85 : 70);
     } else if (n === 1) {

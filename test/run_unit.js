@@ -335,6 +335,20 @@ const garbledRec = WCF.Extract.applyFilenameHints(WCF.Extract.parseText(garbled)
 const garbledAssess = WCF.Extract.assess(garbledRec, garbled, '加油.031002100711_59931840.pdf');
 ok('assess garbled scan not falsely suspect', garbledAssess.status !== 'suspect', JSON.stringify(garbledAssess));
 ok('assess filename-only hint not falsely invoice', assessText(minutes, '发票-会议纪要.pdf').status === 'unknown');
+/* OCR 图片/扫描件：只识别出信用代码/日期等泛化信息、没有发票标题/号码/金额 → 疑似非发票 */
+const ocrLicenseText = '营业执照 统一社会信用代码 913101146810184161 名称 某某科技有限公司 类型 有限责任公司 成立日期 2020年5月1日';
+const ocrLicenseRec = WCF.Extract.parseText(ocrLicenseText);
+ocrLicenseRec.source = 'ocr';
+const ocrLicenseAssess = WCF.Extract.assess(ocrLicenseRec, ocrLicenseText, '证件A4_1 (15).png');
+ok('assess OCR business license as suspect', ocrLicenseAssess.status === 'suspect' && ocrLicenseAssess.isInvoice === false, JSON.stringify(ocrLicenseAssess));
+const ocrInvoiceText = '电子发票（普通发票） 发票号码 12345678 价税合计 ¥20.70 开票日期 2026年12月15日';
+const ocrInvoiceRec = WCF.Extract.parseText(ocrInvoiceText);
+ocrInvoiceRec.source = 'ocr';
+ok('assess OCR invoice still invoice', WCF.Extract.assess(ocrInvoiceRec, ocrInvoiceText, 'scan.pdf').status === 'invoice');
+const ocrWeakNameText = '统一社会信用代码 913101146810184161 名称 某某科技有限公司';
+const ocrWeakNameRec = WCF.Extract.parseText(ocrWeakNameText);
+ocrWeakNameRec.source = 'ocr';
+ok('assess OCR weak filename stays unknown', WCF.Extract.assess(ocrWeakNameRec, ocrWeakNameText, '发票扫描件.png').status === 'unknown');
 const xmlRec = WCF.Formats.xmlToRecord(xmlSample);
 xmlRec.source = 'xml';
 ok('assess structured XML invoice', WCF.Extract.assess(xmlRec, xmlSample, 'a.xml').status === 'invoice');

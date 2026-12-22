@@ -174,6 +174,30 @@
 
 <footer>旺财发票打印助手 · __WCF_EDITION__（__WCF_PRICE__） · 单文件 / 零外发 / MIT · <a href="https://wangcai-fapiao-batch-print.cuiwenyuan.cn" target="_blank" rel="noopener noreferrer">官方网站</a> · 客服微信：cuiwenyuan1024</footer>
 </div>
+<div id="folder-guide" class="modal-mask" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="folder-guide-title">
+    <h4 id="folder-guide-title" class="modal-title">选择文件夹说明</h4>
+    <p class="modal-text">选好文件夹后，浏览器会弹出「Upload N files to this site?」确认框。这是浏览器读取整个文件夹时的安全询问，请点击 <b>Upload（上传）</b> 继续。</p>
+    <p class="modal-text">文件只在本机内存中读取、识别与拼版，<b>不会上传</b>；建议只选择存放发票的子文件夹，避免把下载目录里的无关文件一起带进来。</p>
+    <div class="modal-actions">
+      <button type="button" id="folder-guide-continue" class="btn primary">知道了，选择文件夹</button>
+      <button type="button" id="folder-guide-cancel" class="btn">取消</button>
+    </div>
+  </div>
+</div>
+<div id="lightbox" class="lightbox" hidden>
+  <div class="lightbox-panel" role="dialog" aria-modal="true" aria-label="文件预览">
+    <div class="lightbox-head">
+      <span id="lightbox-name" class="lightbox-name"></span>
+      <button type="button" id="lightbox-close" class="lightbox-close" title="关闭预览（Esc）">✕</button>
+    </div>
+    <div class="lightbox-stage">
+      <img id="lightbox-img" alt="图片预览" hidden>
+      <iframe id="lightbox-frame" title="PDF 预览" hidden></iframe>
+      <div id="lightbox-tip" class="lightbox-tip" hidden></div>
+    </div>
+  </div>
+</div>
 <script>/*__WCF_JS__*/</script>
 </body>
 </html>

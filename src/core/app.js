@@ -13,6 +13,7 @@
   var reimburseOnlyBytes = null;   /* 仅报销单 PDF（不含发票） */
   var reimburseMergedBytes = null; /* 报销单 + 发票合并 PDF 快照 */
   var reimburseMeta = null;        /* { templateName, invoiceCount } */
+  var lightboxUrl = null;          /* 单文件预览 blob URL（关闭时释放） */
 
   function $(id) { return document.getElementById(id); }
 
@@ -66,6 +67,50 @@
     if (frame) frame.removeAttribute('src');
   }
 
+  /* 单文件点击预览：图片走 blob 图片，PDF 走浏览器内置查看器（blob iframe） */
+  function closeLightbox() {
+    var lb = $('lightbox');
+    if (lb) lb.hidden = true;
+    var img = $('lightbox-img'), frame = $('lightbox-frame'), tip = $('lightbox-tip');
+    if (img) { img.hidden = true; img.removeAttribute('src'); }
+    if (frame) { frame.hidden = true; frame.removeAttribute('src'); }
+    if (tip) { tip.hidden = true; tip.textContent = ''; }
+    if (lightboxUrl) {
+      try { URL.revokeObjectURL(lightboxUrl); } catch (e) {}
+      lightboxUrl = null;
+    }
+  }
+
+  function previewFile(f) {
+    if (!f || !f.bytes) return;
+    var lb = $('lightbox');
+    if (!lb) return;
+    var lower = (f.name || '').toLowerCase();
+    var isPdf = /\.pdf$/.test(lower);
+    var isImg = /\.(png|jpe?g|webp|heic)$/.test(lower);
+    closeLightbox();
+    if (!isPdf && !isImg) {
+      setStatus('该格式暂不支持在线预览：' + f.name + '（可拼版后查看）', true);
+      return;
+    }
+    var nameEl = $('lightbox-name');
+    if (nameEl) nameEl.textContent = f.name + ' · ' + WCF.fmtSize(f.size);
+    lb.hidden = false;
+    var img = $('lightbox-img'), frame = $('lightbox-frame'), tip = $('lightbox-tip');
+    if (isImg) {
+      if (/\.heic$/.test(lower)) {
+        if (tip) { tip.textContent = 'HEIC 图片浏览器暂不支持直接预览，可拼版后在 PDF 中查看。'; tip.hidden = false; }
+        return;
+      }
+      var mime = /\.png$/.test(lower) ? 'image/png' : /\.webp$/.test(lower) ? 'image/webp' : 'image/jpeg';
+      lightboxUrl = URL.createObjectURL(new Blob([f.bytes], { type: mime }));
+      if (img) { img.src = lightboxUrl; img.hidden = false; }
+    } else {
+      lightboxUrl = URL.createObjectURL(new Blob([f.bytes], { type: 'application/pdf' }));
+      if (frame) { frame.src = lightboxUrl; frame.hidden = false; }
+    }
+  }
+
   function renderList() {
     var list = $('file-list');
     if (!list) return;
@@ -76,18 +121,37 @@
       if (f.suspect) suspects++;
       var row = document.createElement('div');
       row.className = 'file-row' + (f.flag && f.flag.duplicate ? ' dup' : '');
+      row.setAttribute('data-uid', f.uid);
       var rec0 = f.record || {};
-      row.title = ['文件名：' + f.name,
-        '项目名称：' + (rec0.item || '—'),
-        '税收分类：' + (rec0.taxCategory || '—'),
-        '报销类别：' + (rec0.category || '—')].join('\n');
+      var assess0 = f.assessment;
+      var assessSuspect = !!(f.suspect || (assess0 && assess0.status === 'suspect'));
+      var assessUnknown = !assessSuspect && !!(assess0 && assess0.status === 'unknown');
+      var ocrUnclear = assessUnknown && rec0.source === 'ocr';
+      /* 疑似非发票 / OCR 未确认项不展示猜测出的项目与分类，避免误导；悬停给出完整文件名 */
+      var hideFields = assessSuspect || ocrUnclear;
+      if (assessSuspect) {
+        row.title = ['文件名：' + f.name,
+          '识别结果：疑似非发票（未检测到发票标题/号码/金额）',
+          '点击可预览原文件'].join('\n');
+      } else if (ocrUnclear) {
+        row.title = ['文件名：' + f.name,
+          '识别状态：未确认（OCR 未识别到足够发票特征）',
+          '点击可预览原文件'].join('\n');
+      } else {
+        row.title = ['文件名：' + f.name,
+          '项目名称：' + (rec0.item || '—'),
+          '税收分类：' + (rec0.taxCategory || '—'),
+          '报销类别：' + (rec0.category || '—')]
+          .concat(assessUnknown ? ['识别状态：未确认（未检测到足够发票特征）'] : [])
+          .concat(['点击可预览原文件']).join('\n');
+      }
       var pills = '';
       if (f.record && f.record.isTrain) pills += '<span class="pill train">火车票</span>';
       else if (f.record && f.record.isRide) pills += '<span class="pill ride">打车</span>';
       if (f.record && f.record.source === 'ocr') pills += '<span class="pill cat">OCR</span>';
       if (f.record && f.record.imageOnly) pills += '<span class="pill cat" title="该版本无 OCR，图片仅转 PDF 拼版，未校验票面内容">图片·未校验</span>';
       var cat = WCF.Extract && WCF.Extract.categoryOf ? WCF.Extract.categoryOf(f.record) : null;
-      if (!(f.record && f.record.imageOnly) && cat && cat !== '交通-铁路' && cat !== '交通-打车')
+      if (!(f.record && f.record.imageOnly) && !hideFields && cat && cat !== '交通-铁路' && cat !== '交通-打车')
         pills += '<span class="pill cat">' + WCF.escapeHtml(cat) + '</span>';
       if (f.flag && f.flag.duplicate) pills += '<span class="pill dup">重复</span>';
       if (f.suspect) pills += '<span class="pill suspect">疑似非发票</span>';
@@ -328,6 +392,7 @@
 
   /* 单行删除：移除一份发票，作废旧拼版结果，重算查重并刷新列表/估算 */
   function removeFile(uid) {
+    closeLightbox();
     var removed = null;
     for (var i = 0; i < files.length; i++) {
       if (files[i].uid === uid) { removed = files.splice(i, 1)[0]; break; }
@@ -342,6 +407,7 @@
 
   /* 一键移除全部疑似非发票文件：选择文件夹时混入的非发票图片/PDF 无需逐个删除 */
   function removeSuspects() {
+    closeLightbox();
     var removed = files.filter(function (f) { return !!f.suspect; });
     if (!removed.length) { setStatus('当前没有疑似非发票文件'); return; }
     removed.forEach(dropNotice);
@@ -677,6 +743,15 @@
     });
   }
 
+  function folderGuideSeen() {
+    try { return global.sessionStorage && sessionStorage.getItem('wcf.folderGuideSeen') === '1'; }
+    catch (e) { return false; }
+  }
+
+  function markFolderGuideSeen() {
+    try { if (global.sessionStorage) sessionStorage.setItem('wcf.folderGuideSeen', '1'); } catch (e) {}
+  }
+
   function init() {
     WCF.Privacy.install();
     /* 自动裁边三版均可用（纯 pdf-lib 检测），不再隐藏开关 */
@@ -686,11 +761,47 @@
       getCount: function () { return files.length; }
     });
     $('btn-pick').addEventListener('click', function () { $('file-input').click(); });
-    $('btn-pick-folder').addEventListener('click', function () { $('folder-input').click(); });
-    /* 单行删除（事件委托：列表行由 renderList 重建） */
+    /* 首次点击「选择文件夹」先在页内说明浏览器随后弹出的 Upload N files 安全确认，
+       避免用户误以为文件要上传；确认后直接打开文件夹选择器 */
+    $('btn-pick-folder').addEventListener('click', function () {
+      var guide = $('folder-guide');
+      if (guide && !folderGuideSeen()) { guide.hidden = false; return; }
+      $('folder-input').click();
+    });
+    $('folder-guide-continue') && $('folder-guide-continue').addEventListener('click', function () {
+      var guide = $('folder-guide');
+      if (guide) guide.hidden = true;
+      markFolderGuideSeen();
+      $('folder-input').click();
+    });
+    $('folder-guide-cancel') && $('folder-guide-cancel').addEventListener('click', function () {
+      var guide = $('folder-guide');
+      if (guide) guide.hidden = true;
+    });
+    $('folder-guide') && $('folder-guide').addEventListener('click', function (e) {
+      if (e.target === this) this.hidden = true;
+    });
+    /* 单行操作：删除按钮删除文件；点击行其他区域弹出单文件预览（图片 / PDF） */
     $('file-list') && $('file-list').addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('.row-del') : null;
-      if (btn) removeFile(btn.getAttribute('data-uid'));
+      if (btn) { removeFile(btn.getAttribute('data-uid')); return; }
+      var rowEl = e.target && e.target.closest ? e.target.closest('.file-row') : null;
+      if (!rowEl) return;
+      var uid = rowEl.getAttribute('data-uid');
+      for (var i = 0; i < files.length; i++) {
+        if (files[i].uid === uid) { previewFile(files[i]); break; }
+      }
+    });
+    $('lightbox-close') && $('lightbox-close').addEventListener('click', closeLightbox);
+    $('lightbox') && $('lightbox').addEventListener('click', function (e) {
+      if (e.target === this) closeLightbox();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' && e.keyCode !== 27) return;
+      var lb = $('lightbox');
+      if (lb && !lb.hidden) closeLightbox();
+      var guide = $('folder-guide');
+      if (guide && !guide.hidden) guide.hidden = true;
     });
     $('btn-clean-suspect') && $('btn-clean-suspect').addEventListener('click', removeSuspects);
     $('btn-clear').addEventListener('click', function () {
@@ -698,6 +809,7 @@
       epoch++;
       importQueue = Promise.resolve();
       files = [];
+      closeLightbox();
       invalidateMerged();
       var errBox = $('error-list');
       if (errBox) errBox.textContent = '';

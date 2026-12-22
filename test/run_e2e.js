@@ -42,6 +42,19 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
       ok(`${ed} actions disabled when empty`, emptyDisabled);
 
       if (ed === 'standard') {
+        // 首次点「选择文件夹」先在页内说明浏览器随后弹出的 Upload N files 安全确认
+        await page.click('#btn-pick-folder');
+        await page.waitForTimeout(120);
+        const guideInfo = await page.evaluate(() => {
+          const g = document.getElementById('folder-guide');
+          return { hidden: !g || g.hidden, text: g ? g.textContent : '' };
+        });
+        ok('folder guide shown before native prompt',
+          !guideInfo.hidden && /Upload/.test(guideInfo.text) && /不会上传/.test(guideInfo.text), guideInfo.text);
+        await page.click('#folder-guide-cancel');
+        await page.waitForTimeout(120);
+        ok('folder guide cancel hides', await page.locator('#folder-guide').isHidden());
+
         // 非发票 PDF：标记「疑似非发票」→ 一键移除 → 勾选自动排除后再次导入直接过滤
         const pdfB64 = await page.evaluate(async () => {
           const doc = await PDFLib.PDFDocument.create();
@@ -118,6 +131,37 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('hover title contains full filename',
           /^文件名：/.test(nameView.title || '') && (nameView.title || '').indexOf(longPhotoName) >= 0,
           nameView.title);
+
+        // 点击列表行单文件预览：图片 → 弹层 img；PDF → 弹层 iframe；关闭按钮与 Esc 均可关闭
+        await page.locator('#file-list .file-row').filter({ hasText: '长文件名缩略测试' }).click();
+        await page.waitForTimeout(200);
+        const imgPreview = await page.evaluate(() => {
+          const lb = document.getElementById('lightbox'), img = document.getElementById('lightbox-img'),
+            frame = document.getElementById('lightbox-frame'), cap = document.getElementById('lightbox-name');
+          return { open: !!lb && !lb.hidden, imgVisible: !!img && !img.hidden,
+            src: img ? (img.getAttribute('src') || '') : '', frameHidden: !!frame && frame.hidden,
+            caption: cap ? cap.textContent : '' };
+        });
+        ok('image row click opens lightbox preview',
+          imgPreview.open && imgPreview.imgVisible && /^blob:/.test(imgPreview.src)
+          && imgPreview.frameHidden && /长文件名缩略测试/.test(imgPreview.caption), JSON.stringify(imgPreview));
+        await page.click('#lightbox-close');
+        await page.waitForTimeout(120);
+        ok('lightbox close button hides overlay', await page.locator('#lightbox').isHidden());
+        await page.locator('#file-list .file-row').filter({ hasText: 'invoice-1.pdf' }).click();
+        await page.waitForTimeout(200);
+        const pdfPreview = await page.evaluate(() => {
+          const lb = document.getElementById('lightbox'), img = document.getElementById('lightbox-img'),
+            frame = document.getElementById('lightbox-frame');
+          return { open: !!lb && !lb.hidden, frameVisible: !!frame && !frame.hidden,
+            src: frame ? (frame.getAttribute('src') || '') : '', imgHidden: !!img && img.hidden };
+        });
+        ok('pdf row click opens iframe preview',
+          pdfPreview.open && pdfPreview.frameVisible && /^blob:/.test(pdfPreview.src) && pdfPreview.imgHidden,
+          JSON.stringify(pdfPreview));
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(120);
+        ok('lightbox closes on Escape', await page.locator('#lightbox').isHidden());
         await page.click('#btn-clear');
 
         // 报销单：仅下载 PDF（仅报销单）→ 结果条就地反馈；生成并预览合并包 → 下载合并 / 仅报销单
@@ -333,6 +377,15 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('ultra non-invoice flagged', /疑似非发票/.test(listAfter), listAfter);
         const errAfter = await page.locator('#error-list').textContent();
         ok('ultra non-invoice warning shown', /疑似非发票/.test(errAfter), errAfter);
+        const suspectRow = await page.evaluate(() => {
+          const row = Array.from(document.querySelectorAll('#file-list .file-row'))
+            .find(r => /疑似非发票/.test(r.textContent));
+          return row ? { text: row.textContent, title: row.title } : null;
+        });
+        ok('ultra suspect row hides guessed item/category',
+          suspectRow && /疑似非发票/.test(suspectRow.text) && !/其他/.test(suspectRow.text)
+          && /文件名：/.test(suspectRow.title) && !/项目名称|报销类别/.test(suspectRow.title),
+          JSON.stringify(suspectRow));
 
         // 一键移除全部疑似非发票，避免文件夹导入时逐个点击删除
         const cleanLabel = await page.locator('#btn-clean-suspect').textContent();

@@ -29,9 +29,9 @@ perl build.pl
 | `wangcai-fapiao-batch-print-pro.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、完整财务交付；OFD 走页面图像路线 |
 | `wangcai-fapiao-batch-print-ultra.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件/单批上限最高 |
 
-> 导入后缀白名单按版本生效，选择文件夹时先按后缀过滤（不支持的格式不进入清单，仅汇总提示一次）：Lite `.pdf`；Standard 增加 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增加 `.heic`。无 OCR 版本（Standard/Pro）的图片仅按原图转 PDF 拼版并标注「图片·未校验」；Ultra 加载本地 OCR 资源包后进一步识别图片与扫描件内容，再参与疑似非发票判定。
+> 导入后缀白名单按版本生效，选择文件夹时先按后缀过滤（不支持的格式不进入清单，仅汇总提示一次）：Lite `.pdf`；Standard 增加 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增加 `.heic`。无 OCR 版本（Standard/Pro）的图片仅按原图转 PDF 拼版并标注「图片·未校验」；Ultra 加载本地 OCR 资源包后进一步识别图片与扫描件内容，再参与疑似非发票判定。首次点击「选择文件夹」会先在页内说明浏览器随后弹出的 Upload N files 确认（文件只在本机处理）；点击清单中任意图片/PDF 行可在遮罩弹层内直接预览，Esc 或关闭按钮退出。
 
-> 实际体积：Lite ≈ 0.60MB，Standard ≈ 0.64MB，Pro ≈ 0.64MB，Ultra 主 HTML ≈ 0.74MB + `wcf-ocr-pack.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
+> 实际体积：Lite ≈ 0.62MB，Standard ≈ 0.67MB，Pro ≈ 0.67MB，Ultra 主 HTML ≈ 0.76MB + `wcf-ocr-pack.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
 
 ## 三档部署
 

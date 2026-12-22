@@ -144,6 +144,21 @@ for ed in EDITS:
        '.file-row .file-name{' in s
        and 'text-overflow:ellipsis' in s
        and "'文件名：' + f.name" in s)
+    # 点击列表行单文件预览（图片 / PDF 遮罩弹窗），关闭与 Esc
+    ok(ed + ' single-file click preview lightbox',
+       'id="lightbox"' in s
+       and 'id="lightbox-img"' in s
+       and 'id="lightbox-frame"' in s
+       and 'id="lightbox-close"' in s
+       and 'function previewFile(' in s
+       and 'new Blob([f.bytes]' in s)
+    # 选择文件夹前的浏览器 Upload 确认说明弹层
+    ok(ed + ' folder picker upload guide',
+       'id="folder-guide"' in s
+       and 'Upload N files to this site?' in s
+       and 'id="folder-guide-continue"' in s
+       and 'id="folder-guide-cancel"' in s
+       and 'wcf.folderGuideSeen' in s)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 

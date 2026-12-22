@@ -103,8 +103,10 @@ h4{font-size:14px;margin:16px 0 6px;color:var(--brand);font-weight:600}
 .file-list::-webkit-scrollbar-thumb{background:var(--brand);border-radius:999px;border:3px solid var(--brand-soft)}
 .file-list::-webkit-scrollbar-thumb:hover{background:var(--brand-dark)}
 .file-row{display:flex;justify-content:space-between;align-items:center;
-  padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px}
+  padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
 .file-row:last-child{border-bottom:none}
+.file-row:hover{background:#fbfcfb}
+.file-row.dup:hover{background:var(--red-soft)}
 /* 文件名单行缩略，悬停行 title 展示全名与识别字段；标签与右侧体积不换行 */
 .file-row .file-main{display:flex;align-items:center;flex:1 1 auto;min-width:0}
 .file-row .file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -191,6 +193,37 @@ footer a:hover{color:var(--muted);text-decoration:underline}
 .reimburse-result .mini-btn:hover{border-color:var(--brand);color:var(--brand)}
 .reimburse-result .mini-btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
 .reimburse-result .mini-btn.primary:hover{background:var(--brand-dark);color:#fff}
+
+/* 选择文件夹前的浏览器确认说明弹层 */
+.modal-mask{position:fixed;inset:0;z-index:60;background:rgba(16,24,20,.45);
+  display:flex;align-items:center;justify-content:center;padding:20px}
+.modal-mask[hidden]{display:none}
+.modal-card{background:#fff;border-radius:10px;max-width:460px;width:100%;padding:20px 22px;
+  box-shadow:0 12px 36px rgba(0,0,0,.22)}
+.modal-title{margin:0 0 10px;font-size:16px;color:var(--ink)}
+.modal-text{margin:8px 0;font-size:13px;line-height:1.7;color:var(--muted)}
+.modal-text b{color:var(--ink)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+
+/* 单文件点击预览：图片 / PDF 遮罩弹窗 */
+.lightbox{position:fixed;inset:0;z-index:70;background:rgba(12,18,15,.78);
+  display:flex;align-items:center;justify-content:center;padding:20px}
+.lightbox[hidden]{display:none}
+.lightbox-panel{width:min(1040px,96vw);max-height:92vh;background:#fff;border-radius:10px;
+  overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.lightbox-head{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);
+  background:#f7f7f7;flex:none}
+.lightbox-name{flex:1;min-width:0;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lightbox-close{border:none;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:999px;
+  cursor:pointer;font-size:14px;line-height:1;flex:none}
+.lightbox-close:hover{background:var(--red-soft);color:var(--red)}
+.lightbox-stage{background:#f2f3f2;padding:12px;display:flex;align-items:center;justify-content:center;
+  min-height:160px;overflow:auto}
+.lightbox-stage [hidden]{display:none}
+.lightbox-stage img{max-width:100%;max-height:78vh;display:block;border-radius:4px;background:#fff;
+  box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.lightbox-stage iframe{width:100%;height:78vh;border:none;background:#fff;border-radius:4px}
+.lightbox-tip{font-size:13px;color:var(--muted);padding:26px 12px;text-align:center}
 
 /* 中等宽度退回单栏：导入区在上、设置区在下 */
 @media(max-width:900px){
