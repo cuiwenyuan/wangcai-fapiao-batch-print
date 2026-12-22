@@ -126,6 +126,11 @@ h4{font-size:14px;margin:16px 0 6px;color:var(--brand);font-weight:600}
 .error-list{color:var(--red);font-size:12px;margin-top:8px}
 .error-list div{margin:3px 0;padding-left:14px;position:relative}
 .error-list div:before{content:"!";position:absolute;left:0;color:var(--red);font-weight:700}
+/* 清单底部合计金额（已识别出金额的文件求和） */
+.file-total{margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;
+  background:#f7faf8;font-size:12px;color:var(--muted);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.file-total b{color:var(--brand-dark);font-size:15px}
+.file-total[hidden]{display:none}
 
 /* 表单 */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 14px}

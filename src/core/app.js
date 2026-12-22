@@ -115,10 +115,12 @@
     var list = $('file-list');
     if (!list) return;
     list.innerHTML = '';
-    var pages = 0, suspects = 0;
+    var pages = 0, suspects = 0, totalAmount = 0, amountCount = 0;
     files.forEach(function (f) {
       pages += (f.record && f.record.pageCount) || 1;
       if (f.suspect) suspects++;
+      var rowAmt = f.record && typeof f.record.amount === 'number' && isFinite(f.record.amount) ? f.record.amount : null;
+      if (rowAmt != null) { totalAmount += rowAmt; amountCount++; }
       var row = document.createElement('div');
       row.className = 'file-row' + (f.flag && f.flag.duplicate ? ' dup' : '');
       row.setAttribute('data-uid', f.uid);
@@ -165,6 +167,17 @@
     });
     $('file-count').textContent = String(files.length);
     $('file-pages').textContent = String(pages);
+    var totalEl = $('file-total');
+    if (totalEl) {
+      if (WCF.FEATURES.extract && files.length && amountCount > 0) {
+        totalEl.hidden = false;
+        totalEl.innerHTML = '合计金额 <b>¥' + totalAmount.toFixed(2) + '</b>' +
+          '<span>· ' + amountCount + ' 份含金额 / 共 ' + files.length + ' 个文件</span>';
+      } else {
+        totalEl.hidden = true;
+        totalEl.textContent = '';
+      }
+    }
     var cleanBtn = $('btn-clean-suspect');
     if (cleanBtn) {
       cleanBtn.hidden = suspects === 0;

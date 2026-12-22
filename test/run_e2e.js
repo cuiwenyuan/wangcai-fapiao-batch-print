@@ -97,6 +97,9 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         fs.mkdirSync(folder, { recursive: true });
         for (const old of fs.readdirSync(folder)) fs.rmSync(path.join(folder, old), { recursive: true, force: true });
         fs.copyFileSync(path.join(ROOT, 'test/fixtures/invoice-1.pdf'), path.join(folder, 'invoice-1.pdf'));
+        fs.writeFileSync(path.join(folder, 'invoice-total.xml'),
+          '<Invoice><发票号码>26317000004296501437</发票号码><开票日期>2026-12-22</开票日期>'
+          + '<销售方名称>测试餐饮有限公司</销售方名称><价税合计>73.18</价税合计><项目名称>餐饮费</项目名称></Invoice>');
         fs.writeFileSync(path.join(folder, 'note.txt'), 'todo');
         fs.writeFileSync(path.join(folder, 'sheet.xlsx'), 'x');
         const folderPngB64 = await page.evaluate(() => {
@@ -110,7 +113,7 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         await page.setInputFiles('#folder-input', folder);
         await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
         const folderCount = (await page.locator('#file-count').textContent()).trim();
-        ok('standard folder pre-filters by extension', folderCount === '2', folderCount);
+        ok('standard folder pre-filters by extension', folderCount === '3', folderCount);
         const folderErr = await page.locator('#error-list').textContent();
         ok('standard folder skip summary once',
           /已按后缀过滤 2 个不支持的文件/.test(folderErr) && /\.txt×1/.test(folderErr) && /\.xlsx×1/.test(folderErr), folderErr);
@@ -167,7 +170,24 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         await page.keyboard.press('Escape');
         await page.waitForTimeout(120);
         ok('lightbox closes on Escape', await page.locator('#lightbox').isHidden());
+
+        // 清单底部合计金额：汇总已识别到金额的文件（图片未校验不计入）
+        const totalInfo = await page.evaluate(() => {
+          const el = document.getElementById('file-total');
+          const amounts = Array.from(document.querySelectorAll('#file-list .file-row .meta')).map(m => {
+            const mm = (m.textContent || '').match(/¥([\d,]+\.\d{2})/);
+            return mm ? Number(mm[1].replace(/,/g, '')) : 0;
+          });
+          const sum = amounts.reduce((a, b) => a + b, 0);
+          return { hidden: !el || el.hidden, text: el ? el.textContent : '', sum: sum.toFixed(2) };
+        });
+        ok('folder total amount summary sums recognized invoices',
+          !totalInfo.hidden && totalInfo.text.indexOf('合计金额 ¥' + totalInfo.sum) >= 0
+          && totalInfo.sum === '73.18'
+          && /1 份含金额 \/ 共 3 个文件/.test(totalInfo.text),
+          JSON.stringify(totalInfo));
         await page.click('#btn-clear');
+        ok('file total hidden after clear', await page.locator('#file-total').isHidden());
 
         // 报销单：仅下载 PDF（仅报销单）→ 结果条就地反馈；生成并预览合并包 → 下载合并 / 仅报销单
         await page.uncheck('#autoFilter');

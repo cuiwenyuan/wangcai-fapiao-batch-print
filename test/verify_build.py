@@ -159,6 +159,11 @@ for ed in EDITS:
        and 'id="folder-guide-continue"' in s
        and 'id="folder-guide-cancel"' in s
        and 'folderGuideSeen' not in s)
+    # 文件清单底部合计金额
+    ok(ed + ' file list total amount summary',
+       'id="file-total"' in s
+       and '合计金额 <b>¥' in s
+       and '.file-total b{' in s)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 
