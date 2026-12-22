@@ -156,6 +156,8 @@ for ed in EDITS:
     ok(ed + ' folder picker upload guide',
        'id="folder-guide"' in s
        and 'Upload N files to this site?' in s
+       and '上传 N 个文件到此网站？' in s
+       and 'modal-emph' in s
        and 'id="folder-guide-continue"' in s
        and 'id="folder-guide-cancel"' in s
        and 'folderGuideSeen' not in s)
@@ -184,6 +186,12 @@ for ed in EDITS:
     ok(ed + ' preview step divider',
        re.search(r'<div class="step-sep"[^>]*></div>\s*<h3 class="step" id="step-preview"', s) is not None
        and '.step-sep{' in s)
+    # 报销单合并包以报销单为第 1 页，并在 iframe 加载后再次校正滚动，确保真正停在预览区
+    ok(ed + ' reimburse sheet-first preview scroll',
+       '[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)' in s
+       and 'docs.concat([{ bytes: sheet.bytes' not in s
+       and 'function scrollToPreviewBox(' in s
+       and "behavior: 'auto'" in s)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 

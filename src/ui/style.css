@@ -223,6 +223,7 @@ footer a:hover{color:var(--muted);text-decoration:underline}
 .modal-title{margin:0 0 10px;font-size:16px;color:var(--ink)}
 .modal-text{margin:8px 0;font-size:13px;line-height:1.7;color:var(--muted)}
 .modal-text b{color:var(--ink)}
+.modal-text.modal-emph{color:var(--ink);font-weight:600}
 .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
 
 /* 单文件点击预览：图片 / PDF 遮罩弹窗 */

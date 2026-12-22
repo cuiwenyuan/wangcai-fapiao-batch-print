@@ -10,8 +10,8 @@
 | 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **178/178 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **41/41 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
-| 构建产物门禁 | Python `test/verify_build.py` | **136/136 通过** | S4/S7 · NFR 隐私/体积/兼容 |
-| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、每次点击选择文件夹均弹 Upload 确认说明、清单底部合计金额汇总与清空隐藏、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载 | **77/77 通过** | S4/S7 · Ultra OCR/隐私/交互 |
+| 构建产物门禁 | Python `test/verify_build.py` | **140/140 通过** | S4/S7 · NFR 隐私/体积/兼容 |
+| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、每次点击选择文件夹均弹 Upload 确认说明、清单底部合计金额汇总与清空隐藏、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载、报销单生成后预览自动滚动到视口 | **77/77 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
 
@@ -41,17 +41,17 @@
 - 隐私层：`fetch` 被替换并 reject，外发计数从 0→1、拦截日志正确记录。
 - 四产物均含 CSP、应用代码标记、内联 pdf-lib。
 
-### 1.3 构建门禁覆盖点（136 项）
-每版本 32 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?`、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）、Ultra 步骤 1 标题外置（`#step-ocr` 为框外 `<h3 class="step">`，绿色 `.ocr-prep` 框内仅保留加载按钮/状态/提示，不再有 `ocr-prep-head`）与「生成预览与打印」上方功能区分割线（`<div class="step-sep">` + `.step-sep{` 样式）；另加 8 项 OCR 资源包检查（magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
+### 1.3 构建门禁覆盖点（140 项）
+每版本 33 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?` 及中文翻译「上传 N 个文件到此网站？」、`modal-emph` 加粗强调选择发票文件夹、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）、Ultra 步骤 1 标题外置（`#step-ocr` 为框外 `<h3 class="step">`，绿色 `.ocr-prep` 框内仅保留加载按钮/状态/提示，不再有 `ocr-prep-head`）、「生成预览与打印」上方功能区分割线（`<div class="step-sep">` + `.step-sep{` 样式）、报销单合并包报销单置首且预览自动滚动校正（`[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`、`scrollToPreviewBox` 与 `behavior: 'auto'`）；另加 8 项 OCR 资源包检查（magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
 
 ## 2. 构建产物
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 658,009 B | 2,097,152 B | `8f506cc52c7231dd` |
-| Standard | 708,596 B | 5,242,880 B | `6fcd69e77381f67b` |
-| Pro | 708,465 B | 10,485,760 B | `5dc8af2bfb7937aa` |
-| Ultra | 809,266 B | 2,097,152 B | `ee528bd78e33b4fa` |
+| Lite | 658,655 B | 2,097,152 B | `a894a0c5e6e75a89` |
+| Standard | 709,242 B | 5,242,880 B | `c938c041d973f91e` |
+| Pro | 709,111 B | 10,485,760 B | `5552d8ebe0c8431c` |
+| Ultra | 809,912 B | 2,097,152 B | `eb84212fa59ca12b` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
 > 本轮（2026-12-22）按 `v1.0.2026.1222` 重建，四档与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.77MiB，连同资源包约 7.56MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
@@ -202,6 +202,7 @@
 | **长文件名折成多行、整行不齐，悬停信息缺少全名**（用户截图反馈） | 用户截图 + 代码审查：`renderList()` 直接内联文件名，长中文名折 2~3 行；行 `title` 只有项目名称/税收分类/报销类别 | `app.js` 行结构改为 `.file-main` 包裹 `.file-name` 与标签，`row.title` 首行新增 `文件名：<全名>`；`style.css` `.file-row .file-name` 单行省略（`min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`），标签与右侧体积/金额 `flex:none;white-space:nowrap` 不换行。`verify_build.py` 每档新增缩略与 tooltip 断言（108→112 项）；E2E 用 45 字长文件名实测 `.file-name` 计算样式为 `ellipsis/nowrap` 且 `scrollWidth > clientWidth`，`row.title` 首行含完整文件名（62→64 项）。四档重建、门禁 112/112、单测 173/173、集成 41/41、E2E 64/64 全通过 |
 | **Win7 / WinXP 用户反馈无法使用，旧浏览器打开无提示**（用户反馈 + 兼容性审查 + 要求页面提示） | 代码审查：应用主脚本为 ES2017（`async/await`/`padStart`）+ CSS Grid，Ultra 另需 `DecompressionStream` 与 OCR 包内 pdf.js 3.11（`structuredClone`/`.at()`/`replaceAll`）；WinXP 最高 Chrome 49 / Firefox 52 ESR 无法解析主脚本 | README 新增「运行环境与浏览器兼容性」支持矩阵（Chrome/Edge 98+、Firefox 113+、Safari 16.4+；Win7/8.1 受限支持 Chrome/Edge 109、Firefox 115 ESR；WinXP 与 IE/兼容模式明确不支持）；`shell.html` 在主脚本前新增纯 ES5 独立探测脚本与页顶 `#compat-warning` 横幅：基础能力不足（async/Promise/TextDecoder/padStart/CSS Grid）提示无法运行并给出可用浏览器，仅高级能力不足（`DecompressionStream`/`structuredClone`/`.at`/`replaceAll`）提示基础功能可用但 Ultra OCR/OFD 等不受支持；现代浏览器保持隐藏。门禁新增每档探测脚本断言（84→88 项）；浏览器模拟实测（禁用 `DecompressionStream` → 软提示；禁用 `padStart`/`TextDecoder` → 无法运行提示；现代 Edge → 隐藏）。四档重建、门禁 88/88、单测 168/168、集成 41/41、E2E 33/33 全通过 |
 | **Ultra 步骤 1「加载本地 OCR 资源包」标题被包在绿色框内，与步骤 2 标题风格不一致；「生成预览与打印」上方缺少功能区横线**（用户截图箭头反馈） | 用户双箭头截图：① `.ocr-prep` 绿色框内嵌 `<h3 class="step ocr-prep-head">`，标题与步骤 2「选择发票」的框外标题视觉不统一；② `#step-preview` 紧接复选组 `.checks`，与上方拼版设置区无分隔线 | `build.pl` `$pre_html`：`<h3 class="step" id="step-ocr" data-step="…"><span class="step-no">1</span>加载本地 OCR 资源包<span class="pill cat">可选前置</span></h3>` 移到绿色框外，与 `#step-import` 标题同规格，`.ocr-prep` 框内仅保留加载按钮、状态与说明；`step-ocr` 完成态 `updateStep` 仍作用于该标题。`shell.html` 在 `#step-preview` 前新增 `<div class="step-sep">`，`style.css` 新增 `.step-sep{margin:16px 0 14px;border-top:1px solid var(--line);height:0}`（与 `.xpanel` 横线一致），删除已无用的 `.ocr-prep-head` 并把 `.ocr-prep .actions` 顶部外边距归零。`verify_build.py` 每档新增 2 项断言（步骤 1 标题位于绿色框外、`#step-preview` 上方存在分割线；128→136）；截图核对 Ultra 与 Lite 页面布局正常。四档重建、门禁 136/136、单测 178/178、集成 41/41、E2E 77/77 全通过 |
+| **选择文件夹说明中浏览器英文提示缺少中文解释、未突出「选择存放发票的文件夹」；报销单生成后提示已定位预览但页面未真正停在预览区**（用户截图反馈） | 用户截图：① 说明弹层只写英文 `Upload N files to this site?`，未给中文对照；「建议只选择存放发票的子文件夹」与普通说明同色同字重，不够醒目；② 报销单合并包把发票排在报销单之前（预览第 1 页先看到发票），且 `focusPreview` 仅调用一次平滑 `scrollIntoView`，预览 iframe 加载重排后可能未停在预览区 | ① `shell.html` 弹层文案补充中文翻译「（中文：上传 N 个文件到此网站？）」与「请点击弹窗里的 Upload（上传）继续」；「请选择存放发票的文件夹」单独成段并加 `modal-emph` 类；`style.css` 新增 `.modal-text.modal-emph{color:var(--ink);font-weight:600}` 加粗强调。② `app.js` 报销单合并包改为 `[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`，报销单排在首页；`focusPreview` 拆出 `scrollToPreviewBox()` 使用 `behavior:'auto'` 立即定位，并在 `requestAnimationFrame` 与 260ms 后再校正一次，保证 iframe 加载/重排后仍停在预览区。`verify_build.py` 扩展文件夹说明断言并每档新增报销单置首与滚动校正断言（136→140）；E2E 报销单预览断言增加「在视口内」校验（保持 77 项）。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 
@@ -209,7 +210,7 @@
 
 | 验证项 | 状态 | 说明 |
 | --- | --- | --- |
-| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，77/77 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、含「发票」字样界面截图 OCR 自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤与非 OCR 图片保留、长文件名缩略与悬停全名、长文件列表高度与醒目滚动条、清单底部合计金额与清空隐藏、点击图片/PDF 行弹层预览与 Esc 关闭、每次点击选择文件夹均弹 Upload 说明弹层、报销单结果条与仅报销单下载；外发计数全程保持 0。 |
+| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，77/77 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、含「发票」字样界面截图 OCR 自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤与非 OCR 图片保留、长文件名缩略与悬停全名、长文件列表高度与醒目滚动条、清单底部合计金额与清空隐藏、点击图片/PDF 行弹层预览与 Esc 关闭、每次点击选择文件夹均弹 Upload 说明弹层、报销单结果条与仅报销单下载、报销单生成后预览自动滚动到视口；外发计数全程保持 0。 |
 | 真实 100/300 张拼版性能测试 | **未执行** | 需在真实浏览器中运行 W1~W16 S5 阶段计时；性能基准机与测试集已在 DEV_PLAN §5 定义。本次仅用 100 条 UI 行验证了布局稳定性，未测拼版耗时。 |
 | 「所有发票都能识别」的全量验证 | **未执行/不适用** | 不联网验真；Ultra 已具备本地 OCR/OFD 字段识别，但仍需代表性样本集才能承诺覆盖。当前能力边界是「可提取文本层的 PDF + 常见数电票 XML + Ultra 的本地 OCR/OFD 字段识别」 |
 | Ultra 真实资源包上传与 OCR 初始化 E2E | **已执行，通过** | IDE 内置浏览器仍禁止 `file://` 且 CDP 禁止 `DOM.setFileInputFiles`；改为本地安装 playwright-core 并驱动系统 Edge，已真实上传 7.12MB `.wcfpack`，图片与扫描 PDF 均 OCR 输出 `INVOICE 123.45`，列表出现 OCR 标记，无 OCR 错误、无外发。 |
@@ -231,7 +232,7 @@
 
 ```bash
 perl build.pl                                                       # 构建
-py -3 test/verify_build.py                                          # 门禁校验（136 项）
+py -3 test/verify_build.py                                          # 门禁校验（140 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（178 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（41 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）

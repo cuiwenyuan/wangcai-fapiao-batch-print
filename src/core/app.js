@@ -703,11 +703,24 @@
     box.hidden = false;
   }
 
-  /* 滚动到预览并短暂高亮，解决「点生成报销单后看不到屏幕变化」 */
+  /* 滚动到预览区并短暂高亮，解决「点生成报销单后看不到屏幕变化」；
+     预览 iframe 加载可能引起重排，因此先立即定位，再在后续帧校正一次，避免停在半路 */
+  function scrollToPreviewBox() {
+    var box = $('preview-box');
+    if (!box || box.hidden) return;
+    if (box.scrollIntoView) box.scrollIntoView({ behavior: 'auto', block: 'center' });
+  }
+
   function focusPreview() {
     var box = $('preview-box');
     if (!box || box.hidden) return;
-    if (box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    scrollToPreviewBox();
+    if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () {
+        scrollToPreviewBox();
+        setTimeout(scrollToPreviewBox, 260);
+      });
+    }
     box.classList.remove('flash');
     void box.offsetWidth; /* 强制重排：连续生成时也能重新触发高亮 */
     box.classList.add('flash');
@@ -779,7 +792,7 @@
         var docs = await collectInputDocs();
         if (e !== epoch) return;
         var bytes = await WCF.PdfEngine.merge(
-          docs.concat([{ bytes: sheet.bytes, name: sheet.templateName }]), collectOpts());
+          [{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs), collectOpts());
         if (e !== epoch) return;
         mergedBytes = bytes;
         reimburseOnlyBytes = sheet.bytes;

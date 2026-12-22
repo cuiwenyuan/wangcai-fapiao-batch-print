@@ -240,7 +240,14 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           ['btn-reimburse-download', 'btn-reimburse-only-download', 'btn-reimburse-print', 'btn-reimburse-view']
             .every(id => { const e = document.getElementById(id); return e && !e.hidden && !e.disabled; }));
         ok('standard reimburse result actions visible', mergedButtons);
-        ok('standard reimburse preview shown', await page.locator('#preview-box').isVisible());
+        const previewInView = await page.waitForFunction(() => {
+          const box = document.getElementById('preview-box');
+          if (!box || box.hidden) return false;
+          const b = box.getBoundingClientRect();
+          return b.top < window.innerHeight && b.bottom > 0;
+        }, null, { timeout: 3000 }).then(() => true).catch(() => false);
+        ok('standard reimburse preview shown and scrolled into view',
+          await page.locator('#preview-box').isVisible() && previewInView);
         ok('standard reimburse preview highlighted',
           await page.evaluate(() => document.getElementById('preview-box').classList.contains('flash')));
 
