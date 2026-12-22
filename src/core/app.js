@@ -77,7 +77,8 @@
       var row = document.createElement('div');
       row.className = 'file-row' + (f.flag && f.flag.duplicate ? ' dup' : '');
       var rec0 = f.record || {};
-      row.title = ['项目名称：' + (rec0.item || '—'),
+      row.title = ['文件名：' + f.name,
+        '项目名称：' + (rec0.item || '—'),
         '税收分类：' + (rec0.taxCategory || '—'),
         '报销类别：' + (rec0.category || '—')].join('\n');
       var pills = '';
@@ -91,7 +92,7 @@
       if (f.flag && f.flag.duplicate) pills += '<span class="pill dup">重复</span>';
       if (f.suspect) pills += '<span class="pill suspect">疑似非发票</span>';
       var amt = f.record && f.record.amount != null ? ' · ¥' + f.record.amount.toFixed(2) : '';
-      row.innerHTML = '<span>' + WCF.escapeHtml(f.name) + pills + '</span>' +
+      row.innerHTML = '<span class="file-main"><span class="file-name">' + WCF.escapeHtml(f.name) + '</span>' + pills + '</span>' +
         '<span class="meta">' + WCF.fmtSize(f.size) + amt +
         '<button type="button" class="row-del" data-uid="' + f.uid + '" title="删除这份发票">✕</button></span>';
       list.appendChild(row);

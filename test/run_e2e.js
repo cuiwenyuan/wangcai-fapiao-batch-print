@@ -87,7 +87,8 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           ctx.fillStyle = '#000'; ctx.font = '14px sans-serif'; ctx.fillText('random photo', 6, 40);
           return c.toDataURL('image/png').split(',')[1];
         });
-        fs.writeFileSync(path.join(folder, 'photo.png'), Buffer.from(folderPngB64, 'base64'));
+        const longPhotoName = '旺财离线水印-本地处理不上传体验版-长文件名缩略测试-2026年12月22日有效.png';
+        fs.writeFileSync(path.join(folder, longPhotoName), Buffer.from(folderPngB64, 'base64'));
         await page.setInputFiles('#folder-input', folder);
         await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
         const folderCount = (await page.locator('#file-count').textContent()).trim();
@@ -97,8 +98,26 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           /已按后缀过滤 2 个不支持的文件/.test(folderErr) && /\.txt×1/.test(folderErr) && /\.xlsx×1/.test(folderErr), folderErr);
         const folderList = await page.locator('#file-list').textContent();
         ok('standard folder image tolerated unverified',
-          /photo\.png/.test(folderList) && /图片·未校验/.test(folderList) && !/疑似非发票/.test(folderList), folderList);
+          /长文件名缩略测试/.test(folderList) && /图片·未校验/.test(folderList) && !/疑似非发票/.test(folderList), folderList);
         ok('standard folder pdf accepted', /invoice-1\.pdf/.test(folderList), folderList);
+        // 长文件名单行缩略（溢出处省略号），悬停行 title 里能看到完整文件名
+        const nameView = await page.evaluate((full) => {
+          const rows = Array.from(document.querySelectorAll('#file-list .file-row'));
+          const row = rows.find(r => /\.png$/.test((r.querySelector('.file-name') || {}).textContent || ''));
+          if (!row) return { found: false };
+          const el = row.querySelector('.file-name'), cs = getComputedStyle(el);
+          return {
+            found: true, textOverflow: cs.textOverflow, whiteSpace: cs.whiteSpace,
+            clipped: el.scrollWidth > el.clientWidth,
+            title: row.title, text: el.textContent, matches: el.textContent === full
+          };
+        }, longPhotoName);
+        ok('long filename truncated single line with ellipsis',
+          nameView.found && nameView.textOverflow === 'ellipsis' && nameView.whiteSpace === 'nowrap'
+          && nameView.clipped && nameView.matches, JSON.stringify(nameView));
+        ok('hover title contains full filename',
+          /^文件名：/.test(nameView.title || '') && (nameView.title || '').indexOf(longPhotoName) >= 0,
+          nameView.title);
         await page.click('#btn-clear');
 
         // 报销单：仅下载 PDF（仅报销单）→ 结果条就地反馈；生成并预览合并包 → 下载合并 / 仅报销单

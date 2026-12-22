@@ -139,6 +139,11 @@ for ed in EDITS:
        and 'scrollbar-color:var(--brand) var(--brand-soft)' in s
        and '.file-list::-webkit-scrollbar-thumb' in s
        and '.file-list::-webkit-scrollbar{' in s)
+    # 长文件名单行缩略，悬停 title 展示全名
+    ok(ed + ' filename ellipsis & full-name tooltip',
+       '.file-row .file-name{' in s
+       and 'text-overflow:ellipsis' in s
+       and "'文件名：' + f.name" in s)
 
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 

@@ -105,7 +105,12 @@ h4{font-size:14px;margin:16px 0 6px;color:var(--brand);font-weight:600}
 .file-row{display:flex;justify-content:space-between;align-items:center;
   padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px}
 .file-row:last-child{border-bottom:none}
-.file-row .meta{color:var(--muted);font-size:12px}
+/* 文件名单行缩略，悬停行 title 展示全名与识别字段；标签与右侧体积不换行 */
+.file-row .file-main{display:flex;align-items:center;flex:1 1 auto;min-width:0}
+.file-row .file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-row .pill{flex:none;white-space:nowrap}
+.file-row .meta{color:var(--muted);font-size:12px;flex:none;white-space:nowrap;margin-left:8px;
+  display:inline-flex;align-items:center}
 .file-row.dup{background:var(--red-soft)}
 .file-row .row-del{margin-left:8px;border:none;background:transparent;color:var(--muted);
   width:20px;height:20px;line-height:19px;border-radius:999px;cursor:pointer;font-size:12px;padding:0}
