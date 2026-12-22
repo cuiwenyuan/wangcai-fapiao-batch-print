@@ -8,6 +8,45 @@
 <style>/*__WCF_CSS__*/</style>
 </head>
 <body>
+<div id="compat-warning" role="alert" style="display:none;margin:0;padding:12px 16px;background:#fff7e6;border-bottom:1px solid #ffd591;color:#874d00;font:14px/1.6 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">
+  <strong>浏览器兼容提示：</strong><span id="compat-warning-text"></span>
+</div>
+<script>
+/* 纯 ES5 兼容性探测：旧浏览器（IE11 / WinXP 老版本等）无法解析应用主脚本的 async/await，
+   本段独立脚本必须在主脚本之前执行，并用 ES5 语法在页面顶部给出可读提示。 */
+(function () {
+  var show = function (msg) {
+    var box = document.getElementById('compat-warning');
+    var txt = document.getElementById('compat-warning-text');
+    if (!box || !txt) return;
+    txt.textContent = msg;
+    box.style.display = 'block';
+  };
+  var asyncOk = true;
+  try { new Function('return async function () { await 0; };'); } catch (e) { asyncOk = false; }
+  var gridOk = true;
+  if (window.CSS && typeof window.CSS.supports === 'function') {
+    try { gridOk = window.CSS.supports('display', 'grid'); } catch (e) { gridOk = false; }
+  }
+  var essential = asyncOk
+    && typeof window.Promise === 'function'
+    && typeof window.Uint8Array === 'function'
+    && typeof window.Blob === 'function'
+    && !!(window.URL && typeof window.URL.createObjectURL === 'function')
+    && typeof window.TextDecoder === 'function'
+    && typeof String.prototype.padStart === 'function'
+    && gridOk;
+  var advanced = typeof window.DecompressionStream === 'function'
+    && typeof window.structuredClone === 'function'
+    && typeof [].at === 'function'
+    && typeof String.prototype.replaceAll === 'function';
+  if (!essential) {
+    show('当前浏览器版本过低或处于 IE 兼容模式，无法运行本工具。请使用 Chrome / Edge 98 及以上（Windows 7 可用 Chrome 109 / Edge 109 或 Firefox 115 ESR）；Windows XP 不支持，请升级系统。');
+  } else if (!advanced) {
+    show('当前浏览器缺少部分高级能力（如 Ultra 本地 OCR / OFD），基础拼版可能可用但不受支持。建议升级到 Chrome / Edge 98+、Firefox 113+ 或 Safari 16.4+。');
+  }
+})();
+</script>
 <div class="wrap">
 <header>
   <div class="head-row">

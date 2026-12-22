@@ -56,6 +56,9 @@ for ed in EDITS:
     ext = [u for u in links if u.rstrip('/') != OFFICIAL_URL]
     ext += re.findall(r'url\(\s*["\']?https?://', s, re.I)
     ok(ed + ' no external resource URL', not ext, str(ext[:3]))
+    ok(ed + ' compat warning probe',
+       'id="compat-warning"' in s and 'id="compat-warning-text"' in s
+       and 'new Function' in s and "DecompressionStream" in s)
     ok(ed + ' footer info & top version',
        ('href="%s"' % OFFICIAL_URL) in s and 'target="_blank"' in s
        and '客服微信：cuiwenyuan1024' in s

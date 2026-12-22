@@ -58,6 +58,7 @@ perl build.pl
 | IE 11、IE 兼容模式、国产双核浏览器「兼容模式」 | **不支持** | 请改用 Chrome / Edge，或将双核浏览器切到「极速模式」并确认 Chromium 内核 ≥ 98 |
 
 > **Win7 用户排查提示**：不要使用系统自带的 IE11，也不要在 360 / QQ / 搜狗等浏览器的 IE 兼容模式下打开；请安装 Chrome 109 或 Edge 109（或 Firefox 115 ESR）后双击 HTML 打开。  
+> **页面内提示**：浏览器能力不足时，页面顶部会自动显示纯 ES5 探测的兼容性提示（旧浏览器也能显示），说明无法运行或仅高级功能受限；满足要求的现代浏览器不会出现该提示。  
 > **项目实测范围**：自动化 E2E 在 Windows + 当前版 Microsoft Edge（Chromium）上执行；Windows 7 的 Chrome/Edge 109 与 XP 结论基于上述 Web 标准/API 最低版本核算。
 > 手机 / 平板端未适配，批量发票处理请使用桌面端 Chrome / Edge。
 
