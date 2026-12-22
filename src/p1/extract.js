@@ -18,8 +18,11 @@
     ],
     /* 角色名称截到下一个标签/空白，避免把「统一社会信用代码/纳税人识别号」一并吞进名称 */
     seller: [
-      /销售方[^\n]{0,4}名称[：:]\s*([^\s\n]{2,40}?)(?=统一社会信用代码|纳税人识别号|名称[：:]|地址|电话|开户行|\s|$)/,
-      /销方[：:]\s*([^\s\n]{2,40}?)(?=统一社会信用代码|纳税人识别号|名称[：:]|地址|电话|开户行|\s|$)/
+      /* 先锚定公司后缀，避免把紧随其后的「通行费/住宿费/办公用品」吞进销方名 */
+      /销售方[^\n]{0,4}名称[：:]\s*([^\s\n]{2,40}?(?:股份有限公司|有限责任公司|有限公司|事务所|合作社|医院|酒店|宾馆|集团|公司|工厂|商店|中心))/,
+      /销方[：:]\s*([^\s\n]{2,40}?(?:股份有限公司|有限责任公司|有限公司|事务所|合作社|医院|酒店|宾馆|集团|公司|工厂|商店|中心))/,
+      /销售方[^\n]{0,4}名称[：:]\s*([^\s\n]{2,40}?)(?=统一社会信用代码|纳税人识别号|名称[：:]|项目名称|货物或应税劳务|商品名称|价税合计|合计金额|发票号码|开票日期|税额|金额|[¥￥\d]|\s|$)/,
+      /销方[：:]\s*([^\s\n]{2,40}?)(?=统一社会信用代码|纳税人识别号|名称[：:]|项目名称|货物或应税劳务|商品名称|价税合计|合计金额|发票号码|开票日期|税额|金额|[¥￥\d]|\s|$)/
     ],
     buyer: [
       /购买方[^\n]{0,4}名称[：:]\s*([^\s\n]{2,40}?)(?=统一社会信用代码|纳税人识别号|名称[：:]|地址|电话|开户行|\s|$)/,
@@ -37,61 +40,207 @@
     vin: [/(?:车辆识别代号|车架号码)[：:\s]*([A-Z0-9]{17})/]
   };
 
-  /* 费用分类：先判火车票/打车（强特征），再按销方与货物服务名称关键词归类；
-     购买方名称不参与分类，避免「购方中国移动」把办公采购票误判成通讯费。 */
-  var CATEGORIES = {
-    TRAIN: '交通-铁路', RIDE: '交通-打车', FLIGHT: '交通-飞机', FUEL: '交通-加油',
-    TOLL: '交通-通行费', FREIGHT: '交通-货运',
-    TELECOM: '通讯费', SHOPPING: '办公/采购', LODGING: '住宿费',
-    DINING: '餐饮费', MEDICAL: '医疗',
+  /* ══ 双分类体系 ══
+     口径一「报销用途」REIMBURSE_CATEGORIES：按企业费用科目精细分类（34 类），供 CSV/Excel/报销单归集。
+     口径二「报税用途」TAX_CATEGORIES：按《商品和服务税收分类编码》六大类 + 2026 年
+       「生产生活服务」合并后的细分口径归类（财政部 税务总局公告 2026 年第 9 号）。
+     判据优先级：票面项目名称（*税收分类简称*具体品名）→ 票面正文（剔除销购方）→ 销方名称强绑定兜底。
+     绝不让「餐饮/酒店/医院/百货」等销方行业词压过票面实际品名。 */
+
+  var REIMBURSE_CATEGORIES = {
+    TRAIN: '交通-铁路', RAIL: '交通-铁路', RIDE: '交通-打车', FLIGHT: '交通-飞机',
+    BUS: '交通-公交客运', FUEL: '交通-加油', TOLL: '交通-通行费', FREIGHT: '交通-货运',
+    VEHICLE: '车辆-停车维保',
+    LODGING: '住宿费', DINING: '餐饮费', DRINK: '酒水饮料',
+    TRAVEL: '旅游/娱乐', ENTERTAIN: '业务招待/礼品',
+    OFFICE: '办公/采购', TELECOM: '通讯费', EXPRESS: '快递物流',
+    UTILITY: '水电燃气/物业', PRINTING: '印刷/广告/设计', MEETING: '会议/展览',
+    CLEANING: '保洁/绿化/家政',
+    IT: '技术服务/软件', CONSULT: '咨询/鉴证/审计', RENT: '租赁费',
+    HR: '人力资源/培训', FINANCE: '金融/保险',
     MOTOR: '车辆-机动车', USEDCAR: '车辆-二手车',
     CONSTRUCTION: '建筑服务', PROPERTY: '不动产', AGRICULTURE: '农产品',
+    MEDICAL: '医疗', WELFARE: '职工福利',
     OTHER: '其他'
   };
-  var CATEGORY_RULES = [
-    { category: CATEGORIES.FLIGHT, label: '航空运输发票', re: /机票|航空|民航|航班|飞机|客票行程单|电子客票行程单/ },
-    { category: CATEGORIES.FUEL, label: '加油发票', re: /加油|汽油|柴油|成品油|中国石化|中石化|中国石油|中石油|壳牌|shell|\bbp\b|加油站/i },
-    { category: CATEGORIES.TOLL, label: '通行费发票', re: /通行费|过路费|过桥费|高速公路|ETC|收费站/ },
-    { category: CATEGORIES.FREIGHT, label: '货物运输发票', re: /货物运输|货运|物流服务|运输服务/ },
-    { category: CATEGORIES.TELECOM, label: '通讯费发票', re: /中国移动|中国联通|中国电信|中国广电|通信服务|话费|宽带|手机费|流量费|蜂窝移动/ },
-    { category: CATEGORIES.LODGING, label: '住宿费发票', re: /酒店|宾馆|旅馆|住宿|民宿|客房/ },
-    { category: CATEGORIES.MEDICAL, label: '医疗发票', re: /医疗|医院|门诊|挂号|药品|药店|诊疗/ },
-    { category: CATEGORIES.USEDCAR, label: '二手车发票', re: /二手车|旧机动车/ },
-    { category: CATEGORIES.MOTOR, label: '机动车发票', re: /机动车|车辆识别代号|车架号码|汽车销售/ },
-    { category: CATEGORIES.CONSTRUCTION, label: '建筑服务发票', re: /建筑服务|工程施工|建筑装饰|工程款/ },
-    { category: CATEGORIES.PROPERTY, label: '不动产发票', re: /不动产|房屋租赁|物业费|房租/ },
-    { category: CATEGORIES.AGRICULTURE, label: '农产品发票', re: /农产品|粮食|蔬菜|水果|畜禽|自产农产品/ },
-    { category: CATEGORIES.SHOPPING, label: '办公采购发票', re: /京东|淘宝|天猫|苏宁|沃尔玛|永辉|大润发|拼多多|阿里巴巴|超市|百货|办公用品|文具|电子商务|网络购物|购物/ },
-    { category: CATEGORIES.DINING, label: '餐饮费发票', re: /餐饮|餐厅|饭店|酒楼|美食|食品/ }
+  var CATEGORIES = REIMBURSE_CATEGORIES; /* 兼容旧调用名 */
+
+  /* 规则顺序即优先级：具体品名在前，泛用词在后；仅作用于项目名称与正文，不含销方名。 */
+  var REIMBURSE_RULES = [
+    { category: REIMBURSE_CATEGORIES.FLIGHT, label: '航空运输发票', re: /机票|航空|民航|航班|飞机|客票行程单|电子客票行程单/ },
+    { category: REIMBURSE_CATEGORIES.RAIL, label: '铁路电子客票发票', re: /铁路电子客票|中国铁路|铁路旅客|检票口|火车票|车次/ },
+    { category: REIMBURSE_CATEGORIES.RIDE, label: '打车发票', re: /滴滴|出租车|网约车|交通运输服务|出行人/ },
+    { category: REIMBURSE_CATEGORIES.DRINK, label: '酒水饮料发票', re: /酒水|白酒|啤酒|红酒|葡萄酒|黄酒|洋酒|酒类|饮料|矿泉水|纯净水|苏打水|果汁|碳酸饮料|茶饮料|咖啡|茶叶|卷烟|香烟/ },
+    { category: REIMBURSE_CATEGORIES.DINING, label: '餐饮费发票', re: /餐饮|餐费|伙食|宴会|用餐|外卖|小吃|糕点|面包|食品/ },
+    { category: REIMBURSE_CATEGORIES.LODGING, label: '住宿费发票', re: /住宿|客房|房费|宾馆|酒店住宿/ },
+    { category: REIMBURSE_CATEGORIES.BUS, label: '公交客运发票', re: /公交|地铁|轻轨|轮渡|长途汽车|班车|一卡通|旅客运输服务/ },
+    { category: REIMBURSE_CATEGORIES.FUEL, label: '加油发票', re: /加油|汽油|柴油|成品油|燃油|润滑油/ },
+    { category: REIMBURSE_CATEGORIES.TOLL, label: '通行费发票', re: /通行费|过路费|过桥费|高速公路|ETC|收费站/ },
+    { category: REIMBURSE_CATEGORIES.FREIGHT, label: '货物运输发票', re: /货物运输|货运|物流服务|运输服务|运费/ },
+    { category: REIMBURSE_CATEGORIES.VEHICLE, label: '车辆停车维保发票', re: /停车|车位|洗车|保养|维修|修理|汽车美容|救援|拖车|代驾|车险/ },
+    { category: REIMBURSE_CATEGORIES.USEDCAR, label: '二手车发票', re: /二手车|旧机动车/ },
+    { category: REIMBURSE_CATEGORIES.MOTOR, label: '机动车发票', re: /机动车|车辆识别代号|车架号码|汽车销售/ },
+    { category: REIMBURSE_CATEGORIES.EXPRESS, label: '快递物流发票', re: /快递|收派|仓储|装卸|搬运|邮政/ },
+    { category: REIMBURSE_CATEGORIES.TELECOM, label: '通讯费发票', re: /通信服务|电信服务|话费|宽带|手机费|流量费|蜂窝移动/ },
+    { category: REIMBURSE_CATEGORIES.UTILITY, label: '水电燃气/物业发票', re: /水费|电费|燃气|天然气|取暖|供暖|物业|水电/ },
+    { category: REIMBURSE_CATEGORIES.PRINTING, label: '印刷广告设计发票', re: /印刷|打印服务|打印费|复印|广告|设计|制作|宣传|灯箱|喷绘/ },
+    { category: REIMBURSE_CATEGORIES.MEETING, label: '会议展览发票', re: /会议|会展|会务|展览|展厅/ },
+    { category: REIMBURSE_CATEGORIES.CLEANING, label: '保洁绿化家政发票', re: /保洁|绿化|家政|垃圾清运|保安|清扫/ },
+    { category: REIMBURSE_CATEGORIES.IT, label: '技术服务/软件发票', re: /技术服务|技术开发|研发|软件|信息系统|信息技术|数据处理|云服务/ },
+    { category: REIMBURSE_CATEGORIES.CONSULT, label: '咨询鉴证审计发票', re: /咨询|鉴证|审计|评估|验资|法律|税务服务|顾问|代理服务/ },
+    { category: REIMBURSE_CATEGORIES.HR, label: '人力资源/培训发票', re: /人力资源|劳务派遣|招聘|培训|教育|考试/ },
+    { category: REIMBURSE_CATEGORIES.FINANCE, label: '金融保险发票', re: /金融服务|手续费|利息|保险费|担保/ },
+    { category: REIMBURSE_CATEGORIES.PROPERTY, label: '不动产发票', re: /不动产|房屋租赁|物业费|房租|销售不动产|土地使用权/ },
+    { category: REIMBURSE_CATEGORIES.RENT, label: '租赁费发票', re: /租赁|租金|租车|设备租赁/ },
+    { category: REIMBURSE_CATEGORIES.CONSTRUCTION, label: '建筑服务发票', re: /建筑服务|工程施工|建筑装饰|工程款|安装服务|修缮服务/ },
+    { category: REIMBURSE_CATEGORIES.AGRICULTURE, label: '农产品发票', re: /农产品|粮食|蔬菜|水果|畜禽|自产农产品/ },
+    { category: REIMBURSE_CATEGORIES.MEDICAL, label: '医疗发票', re: /医疗|医院|门诊|挂号|药品|药店|诊疗|体检/ },
+    { category: REIMBURSE_CATEGORIES.WELFARE, label: '职工福利发票', re: /职工福利|福利品|工会|节日礼品|慰问/ },
+    { category: REIMBURSE_CATEGORIES.ENTERTAIN, label: '业务招待/礼品发票', re: /业务招待|礼品|礼盒|招待|馈赠/ },
+    { category: REIMBURSE_CATEGORIES.TRAVEL, label: '旅游娱乐发票', re: /旅游|娱乐|KTV|棋牌|门票|游乐|团建/ },
+    { category: REIMBURSE_CATEGORIES.OFFICE, label: '办公采购发票', re: /办公用品|文具|打印纸|耗材|电脑|计算机|电子设备|家具|日用品|超市|百货|采购|网络购物/ }
   ];
+  var CATEGORY_RULES = REIMBURSE_RULES;
+
+  /* 销方兜底：仅保留与业务强绑定的企业词，绝不把「餐饮/酒店/医院/百货/超市」当分类依据 */
+  var SELLER_FALLBACK = [
+    { category: REIMBURSE_CATEGORIES.FUEL, re: /中国石化|中石化|中国石油|中石油|壳牌|shell|\bbp\b|加油站/i },
+    { category: REIMBURSE_CATEGORIES.TELECOM, re: /中国移动|中国联通|中国电信|中国广电/ },
+    { category: REIMBURSE_CATEGORIES.MEDICAL, re: /医院|诊所|药房|药店/ }
+  ];
+
+  /* ══ 报税用途：商品和服务税收分类编码口径（六大类 + 2026 生产生活服务细分） ══ */
+  var TAX_CATEGORIES = {
+    GOODS: '货物', LABOR: '劳务', SERVICE: '销售服务',
+    INTANGIBLE: '无形资产', REALTY: '不动产', NONTAX: '不征税项目'
+  };
+  var TAX_SHORTHAND = [
+    { re: /生产生活服务|现代服务|生活服务/, major: TAX_CATEGORIES.SERVICE, minor: '生产生活服务' },
+    { re: /交通运输服务/, major: TAX_CATEGORIES.SERVICE, minor: '交通运输服务' },
+    { re: /邮政服务/, major: TAX_CATEGORIES.SERVICE, minor: '邮政服务' },
+    { re: /电信服务/, major: TAX_CATEGORIES.SERVICE, minor: '电信服务' },
+    { re: /建筑服务/, major: TAX_CATEGORIES.SERVICE, minor: '建筑服务' },
+    { re: /金融服务/, major: TAX_CATEGORIES.SERVICE, minor: '金融服务' },
+    { re: /研发和技术服务|信息技术服务|文化创意服务|物流辅助服务|租赁服务|鉴证咨询服务|广播影视服务|商务辅助服务|文化体育服务|教育医疗服务|旅游娱乐服务|餐饮住宿服务|居民日常服务|加工修理修配服务/,
+      major: TAX_CATEGORIES.SERVICE, minor: '生产生活服务' },
+    { re: /加工修理修配劳务|劳务/, major: TAX_CATEGORIES.LABOR, minor: '加工修理修配劳务' },
+    { re: /无形资产/, major: TAX_CATEGORIES.INTANGIBLE, minor: '无形资产' },
+    { re: /不动产|销售不动产/, major: TAX_CATEGORIES.REALTY, minor: '不动产' },
+    { re: /不征税|未发生销售行为/, major: TAX_CATEGORIES.NONTAX, minor: '不征税项目' }
+  ];
+  /* 2026 起票面简称统一为「生产生活服务」，细分须由具体品名判断 */
+  var TAX_DETAIL_RULES = [
+    { re: /餐饮|住宿|餐费|住宿费|客房/, detail: '餐饮住宿服务' },
+    { re: /研发|技术开发|技术服务/, detail: '研发和技术服务' },
+    { re: /软件|信息技术|信息系统|数据处理/, detail: '信息技术服务' },
+    { re: /广告|设计|文化创意|会展|会议展览|摄影/, detail: '文化创意服务' },
+    { re: /物流|仓储|装卸|收派/, detail: '物流辅助服务' },
+    { re: /租赁|房租/, detail: '租赁服务' },
+    { re: /咨询|鉴证|审计|评估|法律/, detail: '鉴证咨询服务' },
+    { re: /广播|影视/, detail: '广播影视服务' },
+    { re: /人力资源|劳务派遣|经纪代理|商务辅助/, detail: '商务辅助服务' },
+    { re: /体育|健身|文化/, detail: '文化体育服务' },
+    { re: /教育|培训|医疗|诊疗|医院/, detail: '教育医疗服务' },
+    { re: /旅游|娱乐|KTV|门票/, detail: '旅游娱乐服务' },
+    { re: /保洁|家政|绿化|居民日常|垃圾清运/, detail: '居民日常服务' },
+    { re: /加工|修理|修配|维修/, detail: '加工修理修配服务' }
+  ];
+  var TAX_GOODS_RULES = [
+    { re: /酒|饮料|矿泉水|果汁|茶叶|咖啡|食品|糕点/, detail: '食品饮料烟酒' },
+    { re: /汽油|柴油|成品油|润滑油/, detail: '成品油' },
+    { re: /农产品|蔬菜|水果|粮食|畜禽/, detail: '农产品' },
+    { re: /办公用品|文具|打印纸|耗材|电脑|计算机|电子设备/, detail: '办公用品及电子设备' },
+    { re: /机动车|汽车|零配件|二手车/, detail: '汽车及零配件' },
+    { re: /建材|水泥|钢材|砂石/, detail: '建筑材料' }
+  ];
+
+  /* 抽取数电票「*税收分类简称*具体品名」；兼容 XML / 标签式 / 纯文本 */
+  function parseItem(text, xmlItem) {
+    var s = stripCjkSpaces(String(text || ''));
+    var shorthands = [], names = [], raws = [];
+    var re = /\*([^*\n]{1,24})\*([^\n*]{1,80})/g, m;
+    while ((m = re.exec(s))) {
+      shorthands.push(m[1].trim()); names.push(m[2].trim());
+      raws.push('*' + m[1] + '*' + m[2]);
+    }
+    if (!names.length && xmlItem) {
+      var xi = String(xmlItem || '').trim();
+      var xm = xi.match(/^\*([^*]+)\*(.+)$/);
+      if (xm) { shorthands.push(xm[1].trim()); names.push(xm[2].trim()); }
+      else names.push(xi);
+    }
+    if (!names.length) {
+      var labeled = s.match(/(?:项目名称|货物或应税劳务、服务名称|商品名称)[：:\s]*([^\n]{1,80})/);
+      if (labeled) names.push(labeled[1].trim());
+    }
+    return { item: names.join('；'), shorthand: shorthands[0] || '',
+      shorthands: shorthands, raw: raws.join('；') };
+  }
+
+  function matchFirst(rules, text) {
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i].re.test(text)) return rules[i];
+    }
+    return null;
+  }
+
+  /* 报税分类：优先票面简称 → 具体品名 → 正文 */
+  function classifyTax(parsed, text, rec) {
+    rec = rec || {};
+    var item = String((parsed && parsed.item) || rec.item || '');
+    var shorthand = String((parsed && parsed.shorthand) || rec.taxShorthand || '');
+    var body = stripCjkSpaces(String(text || ''));
+    var sRule = shorthand ? matchFirst(TAX_SHORTHAND, shorthand) : null;
+    if (sRule) {
+      var detail = matchFirst(TAX_DETAIL_RULES, item + ' ' + body);
+      if (detail) return sRule.major + '-' + sRule.minor + '-' + detail.detail;
+      var g = matchFirst(TAX_GOODS_RULES, item + ' ' + body);
+      if (g) return sRule.major + '-' + g.detail;
+      return sRule.major + '-' + sRule.minor;
+    }
+    var g1 = matchFirst(TAX_GOODS_RULES, item || body);
+    if (g1) return TAX_CATEGORIES.GOODS + '-' + g1.detail;
+    if (!item) {
+      var d = matchFirst(TAX_DETAIL_RULES, body);
+      if (d) return TAX_CATEGORIES.SERVICE + '-生产生活服务-' + d.detail;
+    }
+    if (rec.isTrain || rec.isFlight || rec.isRide) return TAX_CATEGORIES.SERVICE + '-交通运输服务';
+    return TAX_CATEGORIES.SERVICE + '-生产生活服务';
+  }
 
   function categoryOf(rec) {
     rec = rec || {};
-    if (rec.isTrain) return CATEGORIES.TRAIN;
-    if (rec.isRide) return CATEGORIES.RIDE;
-    if (rec.isFlight) return CATEGORIES.FLIGHT;
-    return rec.category || CATEGORIES.OTHER;
+    if (rec.isTrain) return REIMBURSE_CATEGORIES.TRAIN;
+    if (rec.isRide) return REIMBURSE_CATEGORIES.RIDE;
+    if (rec.isFlight) return REIMBURSE_CATEGORIES.FLIGHT;
+    return rec.category || REIMBURSE_CATEGORIES.OTHER;
   }
 
   function categoryLabel(rec) {
     rec = rec || {};
     var cat = categoryOf(rec);
-    if (cat === CATEGORIES.TRAIN) return '铁路电子客票' + (rec.train ? '/' + rec.train : '');
-    if (cat === CATEGORIES.RIDE) return '打车发票';
-    for (var i = 0; i < CATEGORY_RULES.length; i++) {
-      if (CATEGORY_RULES[i].category === cat) return CATEGORY_RULES[i].label;
+    if (cat === REIMBURSE_CATEGORIES.TRAIN) return '铁路电子客票' + (rec.train ? '/' + rec.train : '');
+    if (cat === REIMBURSE_CATEGORIES.RIDE) return '打车发票';
+    if (cat === REIMBURSE_CATEGORIES.FLIGHT) return '航空运输发票';
+    for (var i = 0; i < REIMBURSE_RULES.length; i++) {
+      if (REIMBURSE_RULES[i].category === cat) return REIMBURSE_RULES[i].label;
     }
-    return cat === CATEGORIES.OTHER ? '增值税数电票' : cat;
+    return cat === REIMBURSE_CATEGORIES.OTHER ? '增值税数电票' : cat;
   }
 
-  function classify(text, seller, buyer) {
-    var subject = String(text || '');
-    if (buyer) subject = subject.split(buyer).join(' ');
-    if (seller) subject = seller + '\n' + subject;
-    for (var i = 0; i < CATEGORY_RULES.length; i++) {
-      if (CATEGORY_RULES[i].re.test(subject)) return CATEGORY_RULES[i].category;
-    }
-    return CATEGORIES.OTHER;
+  /* 报销分类：项目名优先，正文其次（剔除销购方），销方名只做强绑定兜底 */
+  function classify(text, seller, buyer, item) {
+    var v = function (s) { return stripCjkSpaces(String(s || '')); };
+    var it = v(item);
+    var hit = it ? matchFirst(REIMBURSE_RULES, it) : null;
+    if (hit) return hit.category;
+    var body = v(text);
+    if (buyer) body = body.split(v(buyer)).join(' ');
+    if (seller) body = body.split(v(seller)).join(' ');
+    hit = matchFirst(REIMBURSE_RULES, body);
+    if (hit) return hit.category;
+    hit = seller ? matchFirst(SELLER_FALLBACK, v(seller)) : null;
+    return hit ? hit.category : REIMBURSE_CATEGORIES.OTHER;
   }
 
   function first(text, keys) {
@@ -153,7 +302,9 @@
     if (!out.buyer && cs[1]) out.buyer = cs[1];
   }
 
-  function categoryFromText(text) { return classify(text); }
+  function categoryFromText(text) {
+    return classify(text, null, null, parseItem(text).item);
+  }
 
   /* 文件名兜底：扫描件文本层可能乱码，但文件名常带发票代码_号码与业务类型。 */
   function applyFilenameHints(rec, name) {
@@ -169,9 +320,12 @@
       var c = base.match(/(?:^|[^\d])(\d{10,12})[_-]/);
       if (c) rec.code = c[1];
     }
-    if ((!rec.category || rec.category === CATEGORIES.OTHER)) {
-      var cat = categoryFromText(base);
-      if (cat !== CATEGORIES.OTHER) rec.category = cat;
+    /* 强票种（机票/火车票/打车）文件名提示可覆盖弱分类；普通词仅兜底 OTHER */
+    var cat = categoryFromText(base);
+    if (cat !== CATEGORIES.OTHER &&
+        (!rec.category || rec.category === CATEGORIES.OTHER ||
+         cat === CATEGORIES.FLIGHT || cat === CATEGORIES.RAIL || cat === CATEGORIES.RIDE)) {
+      rec.category = cat;
     }
     return rec;
   }
@@ -195,7 +349,8 @@
       amount: null, number: null, code: null, date: null, seller: null, buyer: null,
       isTrain: false, isRide: false, isFlight: false, category: CATEGORIES.OTHER,
       passenger: null, train: null, route: null, fare: null,
-      flight: null, fuelFee: null, civilFund: null, tax: null, vin: null
+      flight: null, fuelFee: null, civilFund: null, tax: null, vin: null,
+      item: '', taxShorthand: '', taxCategory: ''
     };
     var m;
     out.amount = parseAmount(text);
@@ -242,8 +397,13 @@
       fallbackRoles(out, text);
       if ((m = first(text, ['vin']))) out.vin = m[1];
     }
+    var parsed = parseItem(text);
+    out.item = parsed.item;
+    out.taxShorthand = parsed.shorthand;
     out.category = isTrain ? CATEGORIES.TRAIN :
-      (isRide ? CATEGORIES.RIDE : (isFlight ? CATEGORIES.FLIGHT : classify(text, out.seller, out.buyer)));
+      (isRide ? CATEGORIES.RIDE : (isFlight ? CATEGORIES.FLIGHT :
+        classify(text, out.seller, out.buyer, parsed.item)));
+    out.taxCategory = classifyTax(parsed, text, out);
     return out;
   }
 
@@ -292,7 +452,12 @@
   }
 
   WCF.Extract = {
-    parseText: parseText, PATTERNS: PATTERNS, CATEGORIES: CATEGORIES,
+    parseText: parseText, parseItem: parseItem, PATTERNS: PATTERNS,
+    CATEGORIES: CATEGORIES, REIMBURSE_CATEGORIES: REIMBURSE_CATEGORIES,
+    REIMBURSE_RULES: REIMBURSE_RULES,
+    TAX_CATEGORIES: TAX_CATEGORIES, TAX_SHORTHAND: TAX_SHORTHAND,
+    TAX_DETAIL_RULES: TAX_DETAIL_RULES, TAX_GOODS_RULES: TAX_GOODS_RULES,
+    classifyTax: classifyTax,
     categoryOf: categoryOf, categoryLabel: categoryLabel,
     categoryFromText: categoryFromText, applyFilenameHints: applyFilenameHints,
     assess: assess

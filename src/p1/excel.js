@@ -39,7 +39,7 @@
   function buildWorkbook(records, flags) {
     var detail = records.map(function (r, i) {
       return [i + 1, r.date || '', r.number || '', r.seller || '', r.amount == null ? '' : r.amount,
-        typeOf(r),
+        r.item || '', r.taxCategory || '', categoryOf(r), typeOf(r),
         flags && flags[i] && flags[i].duplicate ? '重复' : '正常'];
     });
     var catMap = {}, catCount = {};
@@ -51,6 +51,15 @@
     var cats = Object.keys(catMap).map(function (k) {
       return [k, Number(catMap[k].toFixed(2)), catCount[k] || 0];
     });
+    var taxMap = {}, taxCount = {};
+    records.forEach(function (r) {
+      var k = r.taxCategory || '未分类';
+      taxMap[k] = (taxMap[k] || 0) + (r.amount || 0);
+      taxCount[k] = (taxCount[k] || 0) + 1;
+    });
+    var taxCats = Object.keys(taxMap).map(function (k) {
+      return [k, Number(taxMap[k].toFixed(2)), taxCount[k] || 0];
+    });
     var dups = [];
     if (flags) flags.forEach(function (f, i) {
       if (f.duplicate) dups.push([i + 1, records[i].number || '', records[i].amount == null ? '' : records[i].amount,
@@ -61,10 +70,11 @@
       '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
       'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
       '<Worksheet ss:Name="明细台账"><Table>' +
-      '<Row>' + ['序号', '开票日期', '发票号码', '销方', '金额', '类别', '查重'].map(function (h) { return cell(h, false); }).join('') + '</Row>' +
+      '<Row>' + ['序号', '开票日期', '发票号码', '销方', '金额', '项目名称', '税收分类（报税口径）', '报销类别', '类别', '查重'].map(function (h) { return cell(h, false); }).join('') + '</Row>' +
       detail.map(function (r) { return '<Row>' + r.map(function (v, i) { return cell(v, i === 4); }).join('') + '</Row>'; }).join('') +
       '</Table></Worksheet>' +
-      sheet('费用分类汇总', ['类别', '金额合计', '票数'], cats, [1, 2]) +
+      sheet('报销分类汇总', ['报销类别', '金额合计', '票数'], cats, [1, 2]) +
+      sheet('报税分类汇总', ['税收分类（报税口径）', '金额合计', '票数'], taxCats, [1, 2]) +
       sheet('查重核查表', ['序号', '发票号码', '金额', '说明'], dups, [2]) +
       '</Workbook>';
   }

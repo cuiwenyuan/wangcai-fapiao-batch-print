@@ -28,8 +28,18 @@
     }
     var raw = String(xml || '');
     var number = pick(['发票号码', 'InvoiceNumber', 'InvoiceNo', 'invoiceNo']);
-    var category = WCF.Extract && WCF.Extract.categoryFromText ?
-      WCF.Extract.categoryFromText(raw + ' ' + (number || '')) : null;
+    var item = pick(['项目名称', '货物或应税劳务、服务名称', 'ItemName', '商品名称']);
+    var taxCode = pick(['税收分类编码', '商品和服务税收分类编码', 'TaxCode']);
+    var taxShort = pick(['税收分类简称', '商品和服务税收分类简称', 'TaxShorthand']);
+    var parsed = WCF.Extract && WCF.Extract.parseItem ?
+      WCF.Extract.parseItem('', item) : { item: item || '', shorthand: taxShort || '' };
+    if (taxShort) parsed.shorthand = taxShort;
+    var category = item && WCF.Extract && WCF.Extract.categoryFromText ?
+      WCF.Extract.categoryFromText(item) :
+      (WCF.Extract && WCF.Extract.categoryFromText ?
+        WCF.Extract.categoryFromText(raw + ' ' + (number || '')) : null);
+    var taxCategory = WCF.Extract && WCF.Extract.classifyTax ?
+      WCF.Extract.classifyTax(parsed, raw, { item: item || '', taxShorthand: taxShort || '' }) : '';
     return {
       number: number,
       code: pick(['发票代码', 'InvoiceCode', 'invoiceCode']),
@@ -38,7 +48,10 @@
       buyer: pick(['购买方名称', '购方名称', 'BuyerName', 'buyerName', 'gfmc']),
       amount: asAmount(pick(['价税合计', '合计金额', '金额合计', 'TotalAmount', 'Amount', 'amount', '合计'])),
       tax: asAmount(pick(['税额', '增值税税额', 'TaxAmount', 'tax'])),
-      item: pick(['项目名称', '货物或应税劳务、服务名称', 'ItemName']),
+      item: parsed.item || item || '',
+      taxShorthand: parsed.shorthand || taxShort || '',
+      taxCode: taxCode || '',
+      taxCategory: taxCategory,
       remark: pick(['备注', 'Remark']),
       drawer: pick(['开票人', 'Drawer']),
       passenger: pick(['旅客姓名', '乘车人', '旅客', 'Passenger']),

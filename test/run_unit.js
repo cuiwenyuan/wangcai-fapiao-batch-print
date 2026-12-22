@@ -205,7 +205,7 @@ ok('shopping category', shopping.category === '办公/采购', shopping.category
 ok('buyer does not drive category', shopping.seller && /京东/.test(shopping.seller), shopping.seller);
 ok('lodging category', WCF.Extract.parseText('销售方名称：北京某某酒店有限公司 住宿费 ¥400.00').category === '住宿费');
 ok('dining category', WCF.Extract.parseText('销售方名称：某某餐饮管理有限公司 餐饮服务 ¥80.00').category === '餐饮费');
-ok('service stays other', WCF.Extract.parseText('销售方名称：某某科技有限公司 技术服务费 ¥500.00').category === '其他');
+ok('service classified as IT', WCF.Extract.parseText('销售方名称：某某科技有限公司 技术服务费 ¥500.00').category === '技术服务/软件');
 ok('ride keeps its category', WCF.Extract.categoryOf({ isRide: true }) === '交通-打车');
 ok('train keeps its category', WCF.Extract.categoryOf({ isTrain: true, train: 'G101' }) === '交通-铁路');
 ok('category label train', WCF.Extract.categoryLabel({ isTrain: true, train: 'G101' }) === '铁路电子客票/G101');
@@ -248,6 +248,35 @@ ok('construction category', WCF.Extract.parseText('销售方名称：某某建�
 ok('property category', WCF.Extract.parseText('销售方名称：某某物业有限公司 不动产经营租赁 ¥2000.00').category === '不动产');
 ok('agri category', WCF.Extract.parseText('销售方名称：某某农业合作社 自产农产品 ¥500.00').category === '农产品');
 
+// ---------- 双分类：项目名称优先 / 报税 + 报销双口径 ----------
+function tagged(taxShort, item, seller, amount) {
+  return '电子发票（普通发票） 销售方名称：' + seller + ' *' + taxShort + '*' + item + ' 价税合计 ¥' + amount + '.00';
+}
+const dineSeller = '北京某某餐饮管理有限公司';
+const deptSeller = '北京某某百货有限公司';
+const hotelSeller = '北京某某酒店有限公司';
+const drinkFromDiner = WCF.Extract.parseText(tagged('酒', '五粮液白酒', dineSeller, 680));
+ok('diner selling liquor => 酒水饮料', drinkFromDiner.category === '酒水饮料',
+  drinkFromDiner.category + ' item=' + drinkFromDiner.item);
+ok('diner selling liquor => tax 货物', /^货物-/.test(drinkFromDiner.taxCategory), drinkFromDiner.taxCategory);
+ok('seller does not swallow item', drinkFromDiner.seller === dineSeller, drinkFromDiner.seller);
+const officeFromDept = WCF.Extract.parseText(tagged('办公用品', '打印纸', deptSeller, 300));
+ok('dept store selling office => 办公/采购', officeFromDept.category === '办公/采购', officeFromDept.category);
+ok('dept store selling office => tax 货物', /^货物-/.test(officeFromDept.taxCategory), officeFromDept.taxCategory);
+const drinkFromDept = WCF.Extract.parseText(tagged('饮料', '果汁', deptSeller, 520));
+ok('dept store selling drinks => 酒水饮料', drinkFromDept.category === '酒水饮料', drinkFromDept.category);
+const diningFromHotel = WCF.Extract.parseText(tagged('生产生活服务', '餐饮费', hotelSeller, 260));
+ok('hotel selling dining => 餐饮费', diningFromHotel.category === '餐饮费', diningFromHotel.category);
+ok('hotel dining => tax 生产生活服务/餐饮住宿', diningFromHotel.taxCategory === '销售服务-生产生活服务-餐饮住宿服务', diningFromHotel.taxCategory);
+const lodgingFromHotel = WCF.Extract.parseText(tagged('生产生活服务', '住宿费', hotelSeller, 400));
+ok('hotel selling lodging => 住宿费', lodgingFromHotel.category === '住宿费', lodgingFromHotel.category);
+const parsedItem = WCF.Extract.parseItem('*生产生活服务*餐饮费 *生产生活服务*住宿费');
+ok('parseItem keeps multiple names', /餐饮费/.test(parsedItem.item) && /住宿费/.test(parsedItem.item), parsedItem.item);
+ok('reimburse categories 34', Object.keys(WCF.Extract.REIMBURSE_CATEGORIES).length === 34,
+  String(Object.keys(WCF.Extract.REIMBURSE_CATEGORIES).length));
+ok('tax categories 6 majors', Object.keys(WCF.Extract.TAX_CATEGORIES).length === 6,
+  String(Object.keys(WCF.Extract.TAX_CATEGORIES).length));
+
 // 航空运输电子客票行程单专属字段
 const flightRec = WCF.Extract.parseText('电子发票（航空运输电子客票行程单） 旅客 张三 航班 9C8929 ' +
   '行程 上海虹桥-北京大兴 票价 ¥1000.00 燃油附加费 ¥60.00 民航发展基金 ¥50.00 ' +
@@ -279,6 +308,10 @@ ok('xml amount', xr.amount === 1217, '' + xr.amount);
 ok('xml tax', xr.tax === 68.89, '' + xr.tax);
 ok('xml flight number', xr.flight === '9C8929', xr.flight);
 ok('xml category flight', xr.category === '交通-飞机', xr.category);
+const xrTax = WCF.Formats.xmlToRecord(xmlSample + '<项目名称>*生产生活服务*餐饮费</项目名称><税收分类编码>30704</税收分类编码>');
+ok('xml item extracted', xrTax.item === '餐饮费', xrTax.item);
+ok('xml tax code extracted', xrTax.taxCode === '30704', xrTax.taxCode);
+ok('xml tax category from item', xrTax.taxCategory === '销售服务-生产生活服务-餐饮住宿服务', xrTax.taxCategory);
 
 // ---------- 发票特征评估（提示不阻断） ----------
 function assessText(text, name) {
@@ -321,8 +354,9 @@ ok('rename clean illegal', WCF.SortRename.rename({ name: 'a/b:c' }, '{name}') ==
 
 // ---------- Excel ----------
 const x = WCF.Excel.buildWorkbook([{ date: '2026-01-01', number: 'N1', amount: 10 }], [{ duplicate: false, firstIndex: -1 }]);
-ok('excel 3 sheets', (x.match(/<Worksheet /g) || []).length === 3, '' + (x.match(/<Worksheet /g) || []).length);
-ok('excel sheet names', /明细台账/.test(x) && /费用分类汇总/.test(x) && /查重核查表/.test(x));
+ok('excel 4 sheets', (x.match(/<Worksheet /g) || []).length === 4, '' + (x.match(/<Worksheet /g) || []).length);
+ok('excel sheet names', /明细台账/.test(x) && /报销分类汇总/.test(x) && /报税分类汇总/.test(x) && /查重核查表/.test(x));
+ok('excel dual columns', /项目名称/.test(x) && /税收分类（报税口径）/.test(x) && /报销类别/.test(x));
 ok('excel escape &', /&amp;/.test(WCF.Excel.buildWorkbook([{ seller: 'A&B' }], [])));
 const xc = WCF.Excel.buildWorkbook([{ amount: 10, isRide: true }, { amount: 20, isTrain: true }, { amount: 30 }], []);
 ok('excel ride category 交通-打车', /交通-打车/.test(xc), '');
@@ -342,6 +376,7 @@ ok('excel fuel type', /加油发票/.test(xcat));
 // ---------- CSV ----------
 const c = WCF.CSV.build([{ date: '2026-01-01', number: 'N1', amount: 10 }]);
 ok('csv header', /发票号码/.test(c));
+ok('csv dual taxonomy columns', /项目名称/.test(c) && /税收分类/.test(c) && /报销类别/.test(c));
 ok('csv BOM', c.charCodeAt(0) === 0xFEFF);
 const cr = WCF.CSV.build([{ amount: 1, isRide: true }, { amount: 2, isTrain: true }, { amount: 3 }]);
 ok('csv ride category', /打车发票/.test(cr), '');

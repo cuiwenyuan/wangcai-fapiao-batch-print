@@ -10,7 +10,7 @@ use File::Basename qw(dirname);
 use Digest::SHA qw(sha256_hex);
 use IO::Compress::Gzip qw(gzip);
 my $ROOT = dirname(__FILE__);
-my $VER  = 'v1.0.2026.1221';
+my $VER  = 'v1.0.2026.1222';
 
 sub slurp {
     my ($p) = @_;
@@ -62,7 +62,7 @@ my %EDITIONS = (
     <select id="reimburse-tpl"><option value="expense">费用报销单</option><option value="travel">差旅费报销单</option></select>
     <button type="button" id="btn-reimburse" class="btn">生成报销单</button>
   </div>
-  <p class="hint">信息提取覆盖金额/号码/日期/销方；火车票发票额外识别乘车人、车次、行程、票价。扫描件无文本层者不做识别，可直接拼版。</p>
+  <p class="hint">信息提取覆盖金额/号码/日期/销方、项目名称与双分类（报税按税收分类编码口径、报销按费用科目口径）；分类以票面项目名称为第一判据，销方名称仅作兜底。火车票发票额外识别乘车人、车次、行程、票价。扫描件无文本层者不做识别，可直接拼版。</p>
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js

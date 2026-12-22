@@ -47,6 +47,10 @@
       pages += (f.record && f.record.pageCount) || 1;
       var row = document.createElement('div');
       row.className = 'file-row' + (f.flag && f.flag.duplicate ? ' dup' : '');
+      var rec0 = f.record || {};
+      row.title = ['项目名称：' + (rec0.item || '—'),
+        '税收分类：' + (rec0.taxCategory || '—'),
+        '报销类别：' + (rec0.category || '—')].join('\n');
       var pills = '';
       if (f.record && f.record.isTrain) pills += '<span class="pill train">火车票</span>';
       else if (f.record && f.record.isRide) pills += '<span class="pill ride">打车</span>';

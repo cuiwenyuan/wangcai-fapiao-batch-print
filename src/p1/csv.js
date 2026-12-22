@@ -9,10 +9,12 @@
   }
 
   function build(records) {
-    var head = ['序号', '开票日期', '发票号码', '发票代码', '销方', '购买方', '金额', '类别', '车次', '乘车人'];
+    var head = ['序号', '开票日期', '发票号码', '发票代码', '销方', '购买方', '金额',
+      '项目名称', '税收分类（报税口径）', '报销类别', '类别', '车次', '乘车人'];
     var rows = records.map(function (r, i) {
       return [i + 1, r.date || '', r.number || '', r.code || '', r.seller || '', r.buyer || '',
         r.amount == null ? '' : r.amount,
+        r.item || '', r.taxCategory || '', r.category || '',
         WCF.Extract && WCF.Extract.categoryLabel ? WCF.Extract.categoryLabel(r) : '数电发票',
         r.train || '', r.passenger || ''].map(quote).join(',');
     });
