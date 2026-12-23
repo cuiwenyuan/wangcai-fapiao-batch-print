@@ -5,6 +5,10 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.resolve(__dirname, '..');
+const BUILD_PERL = fs.readFileSync(path.join(ROOT, 'build.pl'), 'utf8');
+const VER = (BUILD_PERL.match(/my \$VER\s*=\s*'([^']+)'/) || [])[1];
+if (!VER) throw new Error('build.pl 缺少 $VER 版本号');
+const artifactPath = (ed) => path.join(ROOT, `dist/wangcai-fapiao-batch-print-${ed}-${VER}.html`);
 const TOOLS = path.join(ROOT, '.build/tools/node_modules');
 if (fs.existsSync(TOOLS)) {
   process.env.NODE_PATH = TOOLS + path.delimiter + (process.env.NODE_PATH || '');
@@ -20,7 +24,7 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
   const browser = await chromium.launch({ executablePath: EDGE, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
   try {
     for (const ed of ['lite', 'standard', 'pro', 'ultra']) {
-      const file = path.join(ROOT, `dist/wangcai-fapiao-batch-print-${ed}.html`);
+      const file = artifactPath(ed);
       const page = await browser.newPage();
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
@@ -316,7 +320,7 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('ultra finance panel present',
           (await page.locator('#btn-csv').count()) === 1 && (await page.locator('#btn-excel').count()) === 1);
 
-        const pack = path.join(ROOT, 'dist/wcf-ocr-pack.wcfpack');
+        const pack = path.join(ROOT, `dist/wcf-ocr-pack-${VER}.wcfpack`);
         await page.setInputFiles('#ocr-pack-input', pack);
         await page.waitForFunction(() => /已加载/.test(document.getElementById('ocr-pack-status').textContent), null, { timeout: 30000 });
         ok('ultra ocr pack loaded', true);

@@ -5,6 +5,9 @@ const vm = require('vm');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
+const BUILD_PERL = fs.readFileSync(path.join(ROOT, 'build.pl'), 'utf8');
+const VER = (BUILD_PERL.match(/my \$VER\s*=\s*'([^']+)'/) || [])[1];
+if (!VER) throw new Error('build.pl 缺少 $VER 版本号');
 let pass = 0, fail = 0;
 function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + (d !== undefined ? ' :: ' + d : '')); } }
 
@@ -181,7 +184,7 @@ const driver = `
   ok('intercept logged', ps.WCF.Privacy.state.intercepts.length === 1);
 
   for (const ed of ['lite', 'standard', 'pro', 'ultra']) {
-    const html = fs.readFileSync(path.join(ROOT, `dist/wangcai-fapiao-batch-print-${ed}.html`), 'utf8');
+    const html = fs.readFileSync(path.join(ROOT, `dist/wangcai-fapiao-batch-print-${ed}-${VER}.html`), 'utf8');
     ok(`${ed} has CSP`, html.includes("connect-src 'none'"));
     ok(`${ed} has app marker`, html.includes('__WCF_APP_CODE_START__'));
     ok(`${ed} has pdf-lib`, html.includes('PDFDocument') || html.includes('PDFLib'));

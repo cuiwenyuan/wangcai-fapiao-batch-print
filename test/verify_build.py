@@ -35,6 +35,10 @@ def read(p):
     with open(os.path.join(ROOT, p), 'r', encoding='utf-8', errors='replace') as f:
         return f.read()
 
+# 当前版本号取自 build.pl 的 $VER；四档 HTML 文件名必须带该版本号后缀
+m_ver = re.search(r"my \$VER\s*=\s*'([^']+)'", read('build.pl'))
+VER = m_ver.group(1) if m_ver else ''
+
 fails, checks = [], []
 def ok(name, cond, detail=''):
     checks.append((name, bool(cond), detail))
@@ -42,11 +46,15 @@ def ok(name, cond, detail=''):
         fails.append(name + (' :: ' + detail if detail else ''))
 
 for ed in EDITS:
-    path = 'dist/wangcai-fapiao-batch-print-%s.html' % ed
+    path = 'dist/wangcai-fapiao-batch-print-%s-%s.html' % (ed, VER)
     full = os.path.join(ROOT, path)
     if not os.path.exists(full):
         ok(ed + ' exists', False, 'missing ' + path)
         continue
+    ok(ed + ' versioned artifact filename',
+       bool(re.match(r'^v1\.0\.\d{4}\.\d{4}$', VER))
+       and os.path.basename(path) == 'wangcai-fapiao-batch-print-%s-%s.html' % (ed, VER),
+       'VER=' + VER + ' path=' + path)
     s = read(path)
     b = open(full, 'rb').read()
 
@@ -196,7 +204,8 @@ for ed in EDITS:
     print('[%s] %d bytes sha256=%s' % (ed, len(b), sha[:16]))
 
 # 10. Ultra 本地 OCR 资源包（不走 fetch/XHR，入口为本地文件读入）
-pack_path = os.path.join(ROOT, 'dist/wcf-ocr-pack.wcfpack')
+pack_rel = 'dist/wcf-ocr-pack-%s.wcfpack' % VER
+pack_path = os.path.join(ROOT, pack_rel)
 if os.path.exists(pack_path):
     pb = open(pack_path, 'rb').read()
     ok('ocr pack magic', pb[:4] == b'WCFO', repr(pb[:4]))
@@ -229,7 +238,7 @@ if os.path.exists(pack_path):
     ok('ocr pack size gate', len(pb) <= 50*1024*1024, '%d > %d' % (len(pb), 50*1024*1024))
     ok('ocr pack halved from raw', len(pb) < 8*1024*1024, '%d >= %d' % (len(pb), 8*1024*1024))
 else:
-    ok('ocr pack exists', False, 'missing dist/wcf-ocr-pack.wcfpack')
+    ok('ocr pack exists', False, 'missing ' + pack_rel)
 
 print('\n=== 校验明细 ===')
 for name, passed, detail in checks:

@@ -356,7 +356,7 @@
 | **产品英文名（GitHub 仓库）** | **`wangcai-fapiao-batch-print`** | 已建库；副标题可用 *Local-first batch printing for Chinese digital invoices incl. railway e-tickets (A4, privacy-first, single-file HTML)* |
 | **GitHub 仓库名（URL）** | **`wangcai-fapiao-batch-print`** | `https://github.com/cuiwenyuan/wangcai-fapiao-batch-print`；已核实当前为 404，**未被占用** |
 | **GitHub Pages** | `https://cuiwenyuan.github.io/wangcai-fapiao-batch-print/` | 静态托管零外发演示站，与 §8 互联网档一致 |
-| **单文件产物名** | `wangcai-fapiao-batch-print-lite.html` / `-standard.html` / `-pro.html` / `-ultra.html` | 与四档子版本一一对应；Ultra 另配本地 `wcf-ocr-pack.wcfpack` |
+| **单文件产物名** | `wangcai-fapiao-batch-print-<版本>-v1.0.<年>.<月日>.html`（`-lite` / `-standard` / `-pro` / `-ultra`；当前 `v1.0.2026.1223`，如 `wangcai-fapiao-batch-print-lite-v1.0.2026.1223.html`） | 与四档子版本一一对应；每次发版文件名追加当日版本号后缀；Ultra 另配本地 `wcf-ocr-pack-v1.0.<年>.<月日>.wcfpack`（当前 `wcf-ocr-pack-v1.0.2026.1223.wcfpack`，同样追加当日版本号后缀） |
 
 > 创建仓库前建议再次在 GitHub 搜索确认占用情况。仓库描述建议写：*单文件 HTML 的隐私可验证中国数电发票（含火车票发票）批量合并打印工具 · 本地/局域网/互联网三档部署 · MIT*。
 

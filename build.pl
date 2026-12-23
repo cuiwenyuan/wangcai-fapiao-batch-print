@@ -228,7 +228,8 @@ for my $ed (qw(lite standard pro ultra)) {
         $html =~ s/__WCF_STEP_\U$k\E__/$n/g;
     }
 
-    my $out = "dist/wangcai-fapiao-batch-print-$ed.html";
+    # 发版命名规则：四档 HTML 文件名追加版本号后缀（版本号含发版当天日期），如 ...-lite-v1.0.2026.1223.html
+    my $out = "dist/wangcai-fapiao-batch-print-$ed-$VER.html";
     writef($out, $html);
     my $sz = -s "$ROOT/$out";
     my $sha = sha256_hex(slurp($out));
@@ -274,8 +275,9 @@ sub write_ocr_pack {
         my ($n, $d, $flag) = @$e;
         $out .= pack('v', length($n)) . $n . pack('C', $flag || 0) . pack('V', length($d)) . $d;
     }
-    writef('dist/wcf-ocr-pack.wcfpack', $out);
-    return (-s "$ROOT/dist/wcf-ocr-pack.wcfpack", sha256_hex(slurp('dist/wcf-ocr-pack.wcfpack')));
+    my $pack = "dist/wcf-ocr-pack-$VER.wcfpack";
+    writef($pack, $out);
+    return (-s "$ROOT/$pack", sha256_hex(slurp($pack)));
 }
 
 sub json_bool {

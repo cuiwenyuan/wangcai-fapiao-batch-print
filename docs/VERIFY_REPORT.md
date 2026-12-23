@@ -1,7 +1,7 @@
 # 旺财发票打印助手 · 验证与验收报告
 
 > 版本：**v1.0.2026.1223** ｜ 日期：2026-12-23 ｜ 对应 DEV_PLAN §4 阶段 S3~S7  
-> 追踪基线：PRD v0.1 ｜ 构建产物：`dist/wangcai-fapiao-batch-print-{lite,standard,pro,ultra}.html` + Ultra 本地资源包 `dist/wcf-ocr-pack.wcfpack`
+> 追踪基线：PRD v0.1 ｜ 构建产物：`dist/wangcai-fapiao-batch-print-{lite,standard,pro,ultra}-v1.0.2026.1223.html` + Ultra 本地资源包 `dist/wcf-ocr-pack-v1.0.2026.1223.wcfpack`
 
 ## 1. 已执行验证与结果
 
@@ -10,7 +10,7 @@
 | 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **178/178 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **41/41 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
-| 构建产物门禁 | Python `test/verify_build.py` | **140/140 通过** | S4/S7 · NFR 隐私/体积/兼容 |
+| 构建产物门禁 | Python `test/verify_build.py` | **144/144 通过** | S4/S7 · NFR 隐私/体积/兼容 |
 | 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、每次点击选择文件夹均弹 Upload 确认说明、清单底部合计金额汇总与清空隐藏、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载、报销单生成后预览自动滚动到视口 | **77/77 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
@@ -41,8 +41,8 @@
 - 隐私层：`fetch` 被替换并 reject，外发计数从 0→1、拦截日志正确记录。
 - 四产物均含 CSP、应用代码标记、内联 pdf-lib。
 
-### 1.3 构建门禁覆盖点（140 项）
-每版本 33 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?` 及中文翻译「上传 N 个文件到此网站？」、`modal-emph` 加粗强调选择发票文件夹、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）、Ultra 步骤 1 标题外置（`#step-ocr` 为框外 `<h3 class="step">`，绿色 `.ocr-prep` 框内仅保留加载按钮/状态/提示，不再有 `ocr-prep-head`）、「生成预览与打印」上方功能区分割线（`<div class="step-sep">` + `.step-sep{` 样式）、报销单合并包报销单置首且预览自动滚动校正（`[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`、`scrollToPreviewBox` 与 `behavior: 'auto'`）；另加 8 项 OCR 资源包检查（magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
+### 1.3 构建门禁覆盖点（144 项）
+每版本 34 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、产物文件名含当日版本号后缀（`wangcai-fapiao-batch-print-<版本>-<VER>.html`，VER 取自 `build.pl` 的 `$VER` 且匹配 `v1.0.yyyy.mmdd`）、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?` 及中文翻译「上传 N 个文件到此网站？」、`modal-emph` 加粗强调选择发票文件夹、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）、Ultra 步骤 1 标题外置（`#step-ocr` 为框外 `<h3 class="step">`，绿色 `.ocr-prep` 框内仅保留加载按钮/状态/提示，不再有 `ocr-prep-head`）、「生成预览与打印」上方功能区分割线（`<div class="step-sep">` + `.step-sep{` 样式）、报销单合并包报销单置首且预览自动滚动校正（`[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`、`scrollToPreviewBox` 与 `behavior: 'auto'`）；另加 8 项 OCR 资源包检查（文件名带当日版本号后缀 `wcf-ocr-pack-<VER>.wcfpack`、magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
 
 ## 2. 构建产物
 
@@ -205,6 +205,8 @@
 | **选择文件夹说明中浏览器英文提示缺少中文解释、未突出「选择存放发票的文件夹」；报销单生成后提示已定位预览但页面未真正停在预览区**（用户截图反馈） | 用户截图：① 说明弹层只写英文 `Upload N files to this site?`，未给中文对照；「建议只选择存放发票的子文件夹」与普通说明同色同字重，不够醒目；② 报销单合并包把发票排在报销单之前（预览第 1 页先看到发票），且 `focusPreview` 仅调用一次平滑 `scrollIntoView`，预览 iframe 加载重排后可能未停在预览区 | ① `shell.html` 弹层文案补充中文翻译「（中文：上传 N 个文件到此网站？）」与「请点击弹窗里的 Upload（上传）继续」；「请选择存放发票的文件夹」单独成段并加 `modal-emph` 类；`style.css` 新增 `.modal-text.modal-emph{color:var(--ink);font-weight:600}` 加粗强调。② `app.js` 报销单合并包改为 `[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`，报销单排在首页；`focusPreview` 拆出 `scrollToPreviewBox()` 使用 `behavior:'auto'` 立即定位，并在 `requestAnimationFrame` 与 260ms 后再校正一次，保证 iframe 加载/重排后仍停在预览区。`verify_build.py` 扩展文件夹说明断言并每档新增报销单置首与滚动校正断言（136→140）；E2E 报销单预览断言增加「在视口内」校验（保持 77 项）。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 | **不同版本的单文件大小上限差异过大且超出电子发票实际体积（2/10/25/50MB）**（用户决策：收敛为 2/5/8/10MB，单批份数维持 20/100/300/500） | 用户分析：数电票 PDF 多为几十~几百 KB，扫描件/手机照片约 1~3MB，25MB/50MB 单文件上限脱离实际且放大理论内存峰值（原上限组合最坏 25GB） | ① `build.pl` 四档 `limits.mb` 调整为 Lite 2、Standard 5、Pro 8、Ultra 10（`files` 保持 20/100/300/500），导入提示自动注入「单个 ≤5MB · 单批 ≤100 个」等分档文案；`src/core/util.js` 未注入默认值同步为 10MB/500；`test/verify_build.py` `EDITION_LIMITS` 与 `test/run_unit.js` 边界用例改为 Pro 8MB。② landing 三个 HTML（`docs/landing/index.html` 四档对比表与卡片；`index-b.html`、`index-c.html` 三档对比表与卡片）同步为 2/5/8/10 MB 与 20/100/300/500 份。③ `README.md`、`docs/PRD.md/html`、`docs/DEV_PLAN.md/html`、`docs/VERIFY_REPORT.md` 与私有库副本同步。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 | **使用当天日期作为版本号并同步更新 landing page**（用户要求：发布 4 个版本并更新 landing page） | 日期更新 | `build.pl` `$VER` 由 `v1.0.2026.1222` 更新为 `v1.0.2026.1223`（2026-12-23）；四档重建 title/kicker/WCF.VERSION 均为新版本；landing page 三份 HTML（`docs/landing/index.html`、`index-b.html`、`index-c.html`）顶部 badge 与 footer 版本号同步更新为 `v1.0.2026.1223`；私有库副本同步更新。四档重建、门禁 140/140、单测 178/178、集成 41/41、E2E 77/77 全部通过 |
+| **发版规则更新：四档 HTML 文件名增加版本号后缀（版本号取当天日期）**（用户要求：本地发版验证后确认） | 发版规则变更 | `build.pl` 输出文件名由 `dist/wangcai-fapiao-batch-print-<版本>.html` 改为 `dist/wangcai-fapiao-batch-print-<版本>-<VER>.html`（VER 取 `$VER`，当前 `v1.0.2026.1223`，即 `wangcai-fapiao-batch-print-lite-v1.0.2026.1223.html` 等）；`test/verify_build.py` 读取 `build.pl` 的 `$VER` 并逐档校验产物存在与版本号后缀（门禁 140→144）；`test/run_integration.js`、`test/run_e2e.js` 自动从 `build.pl` 读取版本拼接产物路径；`README.md`、`docs/PRD.md/html`、`docs/VERIFY_REPORT.md` 同步记录发版命名规则并更新示例文件名。本地发版验证：四档重建、门禁 144/144、单测 178/178、集成 41/41、E2E 77/77 全通过 |
+| **Ultra 本地 OCR 资源包文件名同样增加版本号后缀**（用户要求：改好后提交并推送） | 发版规则细化：四档 HTML 已带版本号后缀，但 OCR 资源包仍为固定名 `wcf-ocr-pack.wcfpack` | `build.pl` `write_ocr_pack()` 输出改为 `dist/wcf-ocr-pack-<VER>.wcfpack`（当前 `wcf-ocr-pack-v1.0.2026.1223.wcfpack`）；`test/verify_build.py` 资源包路径改为按 `$VER` 拼接（`dist/wcf-ocr-pack-<VER>.wcfpack`），`test/run_e2e.js` Ultra 上传资源包路径同步带 `VER`；`README.md`、`docs/PRD.md/html`、`docs/VERIFY_REPORT.md` 同步记录资源包命名规则与示例文件名。四档重建、门禁 144/144、单测 178/178、集成 41/41、E2E 77/77 全通过 |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 
@@ -234,7 +236,7 @@
 
 ```bash
 perl build.pl                                                       # 构建
-py -3 test/verify_build.py                                          # 门禁校验（140 项）
+py -3 test/verify_build.py                                          # 门禁校验（144 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（178 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（41 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）
