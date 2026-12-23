@@ -58,6 +58,18 @@ for ed in EDITS:
     s = read(path)
     b = open(full, 'rb').read()
 
+    # 发版规则：每档同时发布带版本号后缀与不带版本号后缀（固定最新版文件名）2 份 HTML，内容必须逐字节一致
+    latest_rel = 'dist/wangcai-fapiao-batch-print-%s.html' % ed
+    latest_full = os.path.join(ROOT, latest_rel)
+    ok(ed + ' latest unversioned artifact exists',
+       os.path.exists(latest_full) and os.path.basename(latest_rel) == 'wangcai-fapiao-batch-print-%s.html' % ed,
+       'missing ' + latest_rel)
+    if os.path.exists(latest_full):
+        ok(ed + ' latest matches versioned artifact', open(latest_full, 'rb').read() == b,
+           'latest differs from ' + path)
+    else:
+        ok(ed + ' latest matches versioned artifact', False, 'missing ' + latest_rel)
+
     # 0. UTF-8 编码正确性：关键中文必须出现且不得双重编码（防止 build.pl 误用 use utf8 回归）
     probe = '旺财发票打印助手'.encode('utf-8')
     dbl = probe.decode('latin-1').encode('utf-8')

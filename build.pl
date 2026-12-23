@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # 旺财发票打印助手 · 单文件 HTML 构建脚本
-# 把 vendor 库与 src 模块按 feature flag 内联成 Lite/Standard/Pro 三个 HTML。
+# 把 vendor 库与 src 模块按 feature flag 内联成 Lite/Standard/Pro/Ultra 四个 HTML。
 # 不依赖 Node.js —— 用 Perl 完成拼接、体积门禁与哈希。
 use strict;
 use warnings;
@@ -228,17 +228,22 @@ for my $ed (qw(lite standard pro ultra)) {
         $html =~ s/__WCF_STEP_\U$k\E__/$n/g;
     }
 
-    # 发版命名规则：四档 HTML 文件名追加版本号后缀（版本号含发版当天日期），如 ...-lite-v1.0.2026.1223.html
+    # 发版命名规则：四档 HTML 每次同时发布 2 份——
+    # ① 带当日版本号后缀：dist/wangcai-fapiao-batch-print-<版本>-<VER>.html（归档/追溯）
+    # ② 不带版本号后缀：dist/wangcai-fapiao-batch-print-<版本>.html（固定文件名，作为最新版覆盖）
     my $out = "dist/wangcai-fapiao-batch-print-$ed-$VER.html";
+    my $latest = "dist/wangcai-fapiao-batch-print-$ed.html";
     writef($out, $html);
+    writef($latest, $html);
     my $sz = -s "$ROOT/$out";
     my $sha = sha256_hex(slurp($out));
     my $ok = $sz <= $e->{size_limit} ? 'OK' : 'OVER';
-    push @lines, sprintf("%-10s %9d bytes  limit=%9d  %-4s  sha256=%s", $ed, $sz, $e->{size_limit}, $ok, $sha);
+    push @lines, sprintf("%-22s %9d bytes  limit=%9d  %-4s  sha256=%s", "$ed-$VER", $sz, $e->{size_limit}, $ok, $sha);
+    push @lines, sprintf("%-22s %9d bytes  limit=%9d  %-4s  sha256=%s", "$ed(latest)", -s "$ROOT/$latest", $e->{size_limit}, $ok, sha256_hex(slurp($latest)));
     push @lines, "";
 }
 my ($pack_sz, $pack_sha) = write_ocr_pack();
-push @lines, sprintf("%-10s %9d bytes  limit=%9d  %-4s  sha256=%s", 'ocr-pack', $pack_sz, 0, 'OK', $pack_sha);
+push @lines, sprintf("%-22s %9d bytes  limit=%9d  %-4s  sha256=%s", 'ocr-pack', $pack_sz, 0, 'OK', $pack_sha);
 push @lines, "";
 print "构建完成（$VER）：\n", join("\n", @lines), "\n";
 

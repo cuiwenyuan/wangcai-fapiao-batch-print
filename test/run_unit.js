@@ -202,6 +202,8 @@ const telecom = WCF.Extract.parseText('销售方名称：中国移动通信集�
 ok('telecom category', telecom.category === '通讯费', telecom.category);
 const shopping = WCF.Extract.parseText('购买方名称：中国移动通信集团 销售方名称：北京京东世纪贸易有限公司 办公用品 ¥300.00');
 ok('shopping category', shopping.category === '办公/采购', shopping.category);
+ok('shopping seller', shopping.seller === '北京京东世纪贸易有限公司', shopping.seller);
+ok('shopping buyer', shopping.buyer === '中国移动通信集团', shopping.buyer);
 ok('buyer does not drive category', shopping.seller && /京东/.test(shopping.seller), shopping.seller);
 ok('lodging category', WCF.Extract.parseText('销售方名称：北京某某酒店有限公司 住宿费 ¥400.00').category === '住宿费');
 ok('dining category', WCF.Extract.parseText('销售方名称：某某餐饮管理有限公司 餐饮服务 ¥80.00').category === '餐饮费');
@@ -224,7 +226,7 @@ ok('filename invoice number', scanHint.number === '59931840', scanHint.number);
 ok('filename invoice code', scanHint.code === '031002100711', scanHint.code);
 ok('filename category', scanHint.category === '交通-加油', scanHint.category);
 
-// 标签集中、值集中的数电票版式：销方/买方按公司名顺序回退
+// 标签集中、值集中的数电票版式：公司名顺序为购买方在前、销售方在后（旧实现反了）
 const groupedText = '电子发票（普通发票） 发票号码： 开票日期： 销 售 方 信 息 ' +
   '统一社会信用代码/纳税人识别号： 名称： 购 买 方 信 息 统一社会信用代码/纳税人识别号： 名称： ' +
   '26317000004296501437 2026年11月27日畅博电子（上海）有限公司 913101156073629215 ' +
@@ -232,9 +234,22 @@ const groupedText = '电子发票（普通发票） 发票号码： 开票日期
 const grouped = WCF.Extract.parseText(groupedText);
 ok('grouped number', grouped.number === '26317000004296501437', grouped.number);
 ok('grouped date', grouped.date === '2026-11-27', grouped.date);
-ok('grouped seller', /畅博电子/.test(grouped.seller || ''), grouped.seller);
-ok('grouped buyer', /上海华程西南国际旅行社有限公司/.test(grouped.buyer || ''), grouped.buyer);
+ok('grouped seller', /上海华程西南国际旅行社/.test(grouped.seller || ''), grouped.seller);
+ok('grouped buyer', /畅博电子/.test(grouped.buyer || ''), grouped.buyer);
 ok('grouped amount', grouped.amount === 1217, '' + grouped.amount);
+// 标签相邻 / 分块 / 内联标签：销方与购买方均不得颠倒或吞入对方/项目名
+const didiGrouped = WCF.Extract.parseText('电子发票（普通发票） 旅客运输服务 销售方信息 购买方信息 名称： 上海行远信息技术有限公司 统一社会信用代码/纳税人识别号： 913101146810184161 名称： 北京滴滴出行科技有限公司 统一社会信用代码/纳税人识别号： 91110108MA01G0FB09 *交通运输服务*客运服务费 ¥20.70');
+ok('didi grouped buyer', didiGrouped.buyer === '上海行远信息技术有限公司', didiGrouped.buyer);
+ok('didi grouped seller', didiGrouped.seller === '北京滴滴出行科技有限公司', didiGrouped.seller);
+const adjacentHeads = WCF.Extract.parseText('电子发票 购买方信息 销售方信息 名称： 上海行远信息技术有限公司 统一社会信用代码/纳税人识别号： 913101146810184161 名称： 北京滴滴出行科技有限公司 统一社会信用代码/纳税人识别号： 91110108MA01G0FB09 ¥20.70');
+ok('adjacent headings buyer', adjacentHeads.buyer === '上海行远信息技术有限公司', adjacentHeads.buyer);
+ok('adjacent headings seller', adjacentHeads.seller === '北京滴滴出行科技有限公司', adjacentHeads.seller);
+const perRoleBlock = WCF.Extract.parseText('电子发票 购买方信息 名称： 上海行远信息技术有限公司 销售方信息 名称： 北京滴滴出行科技有限公司 价税合计 ¥20.70');
+ok('per-role block buyer', perRoleBlock.buyer === '上海行远信息技术有限公司', perRoleBlock.buyer);
+ok('per-role block seller', perRoleBlock.seller === '北京滴滴出行科技有限公司', perRoleBlock.seller);
+const inlineSellerFirst = WCF.Extract.parseText('销售方名称：北京京东世纪贸易有限公司 购买方名称：中国移动通信集团 办公用品 ¥300.00');
+ok('inline seller exact', inlineSellerFirst.seller === '北京京东世纪贸易有限公司', inlineSellerFirst.seller);
+ok('inline buyer exact', inlineSellerFirst.buyer === '中国移动通信集团', inlineSellerFirst.buyer);
 const flightHint = WCF.Extract.applyFilenameHints(Object.assign({}, grouped), '机票-电子普通发票.pdf');
 ok('flight category from filename', flightHint.category === '交通-飞机', flightHint.category);
 
@@ -294,8 +309,8 @@ ok('flight amount total', flightRec.amount === 1170, '' + flightRec.amount);
 const xmlSample = '<Invoice xmlns:d="urn:test">' +
   '<d:发票号码>26317000004296501437</d:发票号码>' +
   '<开票日期>2026-11-27</开票日期>' +
-  '<销售方名称>畅博电子（上海）有限公司</销售方名称>' +
-  '<购买方名称>上海华程西南国际旅行社有限公司</购买方名称>' +
+  '<销售方名称>上海华程西南国际旅行社有限公司</销售方名称>' +
+  '<购买方名称>畅博电子（上海）有限公司</购买方名称>' +
   '<价税合计>¥1217.00</价税合计>' +
   '<税额>¥68.89</税额>' +
   '<航班号>9C8929</航班号>' +
@@ -303,7 +318,8 @@ const xmlSample = '<Invoice xmlns:d="urn:test">' +
   '</Invoice>';
 const xr = WCF.Formats.xmlToRecord(xmlSample);
 ok('xml namespaced number', xr.number === '26317000004296501437', xr.number);
-ok('xml seller', /畅博电子/.test(xr.seller || ''), xr.seller);
+ok('xml seller', /上海华程西南国际旅行社/.test(xr.seller || ''), xr.seller);
+ok('xml buyer', /畅博电子/.test(xr.buyer || ''), xr.buyer);
 ok('xml amount', xr.amount === 1217, '' + xr.amount);
 ok('xml tax', xr.tax === 68.89, '' + xr.tax);
 ok('xml flight number', xr.flight === '9C8929', xr.flight);
@@ -379,6 +395,10 @@ const x = WCF.Excel.buildWorkbook([{ date: '2026-01-01', number: 'N1', amount: 1
 ok('excel 4 sheets', (x.match(/<Worksheet /g) || []).length === 4, '' + (x.match(/<Worksheet /g) || []).length);
 ok('excel sheet names', /明细台账/.test(x) && /报销分类汇总/.test(x) && /报税分类汇总/.test(x) && /查重核查表/.test(x));
 ok('excel dual columns', /项目名称/.test(x) && /税收分类（报税口径）/.test(x) && /报销类别/.test(x));
+const xRole = WCF.Excel.buildWorkbook([{ date: '2026-01-01', number: 'N1', seller: '销方甲公司', buyer: '购方乙公司', amount: 10 }], []);
+ok('excel detail seller & buyer headers', /<Data ss:Type="String">销方<\/Data><\/Cell><Cell><Data ss:Type="String">购买方<\/Data><\/Cell><Cell><Data ss:Type="String">金额<\/Data>/.test(xRole));
+ok('excel detail seller & buyer values', /销方甲公司/.test(xRole) && /购方乙公司/.test(xRole));
+ok('excel amount numeric after buyer', /销方甲公司<\/Data><\/Cell><Cell><Data ss:Type="String">购方乙公司<\/Data><\/Cell><Cell><Data ss:Type="Number">10<\/Data>/.test(xRole));
 ok('excel escape &', /&amp;/.test(WCF.Excel.buildWorkbook([{ seller: 'A&B' }], [])));
 const xc = WCF.Excel.buildWorkbook([{ amount: 10, isRide: true }, { amount: 20, isTrain: true }, { amount: 30 }], []);
 ok('excel ride category 交通-打车', /交通-打车/.test(xc), '');
@@ -399,6 +419,12 @@ ok('excel fuel type', /加油发票/.test(xcat));
 const c = WCF.CSV.build([{ date: '2026-01-01', number: 'N1', amount: 10 }]);
 ok('csv header', /发票号码/.test(c));
 ok('csv dual taxonomy columns', /项目名称/.test(c) && /税收分类/.test(c) && /报销类别/.test(c));
+const cBoth = WCF.CSV.build([{ seller: '销方甲公司', buyer: '购方乙公司', amount: 10 }]);
+const cBothLines = cBoth.split('\n');
+const cBothHead = cBothLines[0].split(','), cBothRow = cBothLines[1].split(',');
+ok('csv seller & buyer headers', cBothHead.indexOf('销方') >= 0 && cBothHead.indexOf('购买方') >= 0, cBothLines[0]);
+ok('csv row outputs seller & buyer', cBothRow[cBothHead.indexOf('销方')] === '销方甲公司' &&
+  cBothRow[cBothHead.indexOf('购买方')] === '购方乙公司', cBothLines[1]);
 ok('csv BOM', c.charCodeAt(0) === 0xFEFF);
 const cr = WCF.CSV.build([{ amount: 1, isRide: true }, { amount: 2, isTrain: true }, { amount: 3 }]);
 ok('csv ride category', /打车发票/.test(cr), '');

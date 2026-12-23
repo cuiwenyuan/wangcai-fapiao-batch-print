@@ -20,7 +20,7 @@
 perl build.pl
 ```
 
-构建产物在 `dist/` 下（不入库，构建即生成）。**发版命名规则**：每次发版的 4 个 HTML 文件名与 Ultra OCR 资源包文件名均追加当日版本号后缀（版本号取发版当天日期，当前为 `v1.0.2026.1223`，命名形如 `wangcai-fapiao-batch-print-<版本>-v1.0.<年>.<月日>.html`、`wcf-ocr-pack-v1.0.<年>.<月日>.wcfpack`）；双击任一 HTML 即可用（`file://` 下可用）：
+构建产物在 `dist/` 下（不入库，构建即生成）。**发版命名规则**：每次发版每档同时发布 2 份 HTML——带当日版本号后缀的归档版（`wangcai-fapiao-batch-print-<版本>-v1.0.<年>.<月日>.html`）与不带版本号后缀的固定最新版（`wangcai-fapiao-batch-print-<版本>.html`）；Ultra OCR 资源包文件名带当日版本号后缀（`wcf-ocr-pack-v1.0.<年>.<月日>.wcfpack`）。版本号取发版当天日期，当前为 `v1.0.2026.1223`；双击任一 HTML 即可用（`file://` 下可用）：
 
 | 文件 | 版本 | 体积门禁 | 能力 |
 | --- | --- | --- | --- |
@@ -28,6 +28,8 @@ perl build.pl
 | `wangcai-fapiao-batch-print-standard-v1.0.2026.1223.html` | Standard 标准版 | < 5MB | Lite + 信息提取（数电票、铁路/航空/网约车等票种字段、报税与报销双分类）、查重、报销单（仅下载报销单 PDF 或与发票合并预览/打印）、CSV/财务四表 Excel、数电票 XML/OFD 入账识别、图片入清单（标「图片·未校验」，非 OCR 不判内容）、「疑似非发票」特征提示（不阻断，支持一键移除或勾选导入后自动排除） |
 | `wangcai-fapiao-batch-print-pro-v1.0.2026.1223.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、完整财务交付；OFD 走页面图像路线 |
 | `wangcai-fapiao-batch-print-ultra-v1.0.2026.1223.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件/单批上限最高 |
+
+> 每档同时另有不带版本号后缀的固定最新版：`wangcai-fapiao-batch-print-{lite,standard,pro,ultra}.html`，内容与上表对应带版本号文件逐字节一致。
 
 > 导入后缀白名单按版本生效，选择文件夹时先按后缀过滤（不支持的格式不进入清单，仅汇总提示一次）：Lite `.pdf`；Standard 增加 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增加 `.heic`。无 OCR 版本（Standard/Pro）的图片仅按原图转 PDF 拼版并标注「图片·未校验」；Ultra 加载本地 OCR 资源包后进一步识别图片与扫描件内容，再参与疑似非发票判定。每次点击「选择文件夹」都会先在页内说明浏览器随后弹出的 Upload N files 确认（文件只在本机处理）；清单底部自动汇总已识别金额的合计；批量识别时显示当前文件与「第 x / N 个」进度，完成后保留「识别完成」与用时；点击清单中任意图片/PDF 行可在遮罩弹层内直接预览，Esc 或关闭按钮退出。
 
@@ -96,7 +98,7 @@ src/
   ui/      shell.html（页面骨架 + CSP）/ style.css
 test/      verify_build.py / run_unit.js / run_integration.js / run_e2e.js
 docs/      PRD.md/html、DEV_PLAN.md/html、VERIFY_REPORT.md
-dist/      构建产物（四版本单文件 HTML + Ultra OCR 资源包，文件名均带当日版本号后缀，不入库）
+dist/      构建产物（每档 2 份单文件 HTML：带当日版本号后缀 + 固定无后缀最新版；Ultra OCR 资源包带版本号后缀，均不入库）
 ```
 
 文档：`docs/PRD.md`（需求权威源）、`docs/DEV_PLAN.md`（开发计划与全流程测试方案）。
