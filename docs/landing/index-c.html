@@ -408,7 +408,7 @@ footer .sep{margin:0 10px;color:#d5d8de}
       </div>
       <details open>
         <summary>我的发票数据会上传吗？</summary>
-        <p>不会。整个应用是单个 HTML 文件，CSP 声明 <code>connect-src 'none'</code> 从浏览器层面禁止一切网络请求；运行时还包装了 fetch / XMLHttpRequest / WebSocket 并实时显示外发计数（应为 0）。发票文件只在内存中处理，关闭页面即消失，不写磁盘、不写缓存（Pro / Ultra 的「跳过已合并过的发票」仅在本机保存已合并发票的不可逆指纹，不含票面内容，可在导入区一键清除）。</p>
+        <p>不会。整个应用是单个 HTML 文件，CSP 声明 <code>connect-src 'none'</code> 从浏览器层面禁止一切网络请求；运行时还包装了 fetch / XMLHttpRequest / WebSocket 并实时显示外发计数（应为 0）。发票文件只在内存中处理，关闭页面即消失，不写磁盘、不写缓存（Pro / Ultra 的「跳过已合并过的发票」仅在本机保存已合并发票的不可逆指纹，不含票面内容，可在导入区一键清除；该记录跟随浏览器本机存储，与 HTML 文件名和版本号无关，升级换新版本文件后仍有效，换浏览器或清除站点数据会重置）。</p>
       </details>
       <details>
         <summary>既然 MIT 开源，为什么还要付费？</summary>

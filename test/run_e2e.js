@@ -314,6 +314,17 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           && storedKeys.raw.indexOf('invoice-1.pdf') < 0 && storedKeys.raw.indexOf('12345671') < 0,
           storedKeys.raw);
         ok('pro invoice content writes stay 0', storedKeys.writes === '0', storedKeys.writes);
+        // 版本更新后 HTML 文件名不同：同浏览器 file:// 同源仍共享 localStorage，已合并记录不丢
+        await page.goto('file:///' + path.join(ROOT, 'dist/wangcai-fapiao-batch-print-pro.html').replace(/\\/g, '/'));
+        await page.waitForTimeout(400);
+        const carried = await page.evaluate(() => ({
+          count: WCF.MergedLog.count(),
+          raw: localStorage.getItem('wcf.merged.v1') || ''
+        }));
+        ok('pro merged records carry across renamed html file',
+          carried.count === 1 && carried.raw === storedKeys.raw, JSON.stringify(carried));
+        await page.goto('file:///' + file.replace(/\\/g, '/'));
+        await page.waitForTimeout(400);
         await page.click('#btn-clear');
         await page.setInputFiles('#file-input', [
           path.join(ROOT, 'test/fixtures/invoice-1.pdf'),
@@ -325,10 +336,32 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         const skipList = await page.locator('#file-list').textContent();
         ok('pro re-import skips merged invoice', skipCount === '1' && !/invoice-1\.pdf/.test(skipList)
           && /invoice-2\.pdf/.test(skipList), skipCount + ' | ' + skipList);
-        ok('pro skip reports skipped count & name', /已跳过 1 张之前合并打印过的发票/.test(skipErr)
-          && /invoice-1\.pdf/.test(skipErr), skipErr);
+        ok('pro skip reports skipped count & name', /已跳过 1 张已合并过的发票/.test(skipErr)
+          && /invoice-1\.pdf/.test(skipErr) && /无需重复打印/.test(skipErr), skipErr);
+        const skipNoticeInfo = await page.evaluate(() => {
+          const els = Array.from(document.querySelectorAll('#error-list > div'));
+          return els.map(d => ({ text: d.textContent, cls: d.className }));
+        });
+        ok('pro skip notice styled as info not error',
+          skipNoticeInfo.length === 1 && skipNoticeInfo[0].cls === 'info'
+          && !/⚠/.test(skipNoticeInfo[0].text), JSON.stringify(skipNoticeInfo));
         const skipStatus = await page.locator('#status').textContent();
         ok('pro skip status mentions skipped', /已跳过 1 张已合并发票/.test(skipStatus), skipStatus);
+        // 只选一张已合并过的发票（全部被跳过）：状态为中性说明而非「未找到可拼版」报错
+        await page.click('#btn-clear');
+        await page.setInputFiles('#file-input', path.join(ROOT, 'test/fixtures/invoice-1.pdf'));
+        await page.waitForFunction(() => /已跳过/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        const allSkipStatus = (await page.locator('#status').textContent()).trim();
+        const allSkipCount = (await page.locator('#file-count').textContent()).trim();
+        const allSkipInfo = await page.evaluate(() => {
+          const els = Array.from(document.querySelectorAll('#error-list > div'));
+          return els.map(d => ({ text: d.textContent, cls: d.className }));
+        });
+        ok('pro all skipped status friendly', allSkipCount === '0'
+          && /已跳过 1 张已合并过的发票，无需重复打印/.test(allSkipStatus)
+          && !/未找到可拼版/.test(allSkipStatus), allSkipStatus);
+        ok('pro all skipped notice info only', allSkipInfo.length === 1 && allSkipInfo[0].cls === 'info'
+          && !/⚠/.test(allSkipInfo[0].text), JSON.stringify(allSkipInfo));
         // 取消勾选「跳过已合并过的发票」：不跳过但保留并在列表标「已合并过」
         await page.uncheck('#skipMerged');
         await page.click('#btn-clear');

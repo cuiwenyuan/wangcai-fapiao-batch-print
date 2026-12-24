@@ -80,11 +80,16 @@
     if (box) box.hidden = true;
   }
 
-  function addError(msg) {
+  function addError(msg, info) {
     var box = $('error-list');
     if (!box) return null;
     var d = document.createElement('div');
-    d.textContent = '⚠ ' + msg;
+    if (info) {
+      d.className = 'info';
+      d.textContent = msg;
+    } else {
+      d.textContent = '⚠ ' + msg;
+    }
     box.appendChild(d);
     return d;
   }
@@ -294,9 +299,9 @@
     files = files.filter(function (f) { return skipped.indexOf(f) < 0; });
     for (var i = list.length - 1; i >= 0; i--) if (skipped.indexOf(list[i]) >= 0) list.splice(i, 1);
     var names = skipped.map(function (f) { return f.name; });
-    addError('已跳过 ' + skipped.length + ' 张之前合并打印过的发票：'
+    addError('已跳过 ' + skipped.length + ' 张已合并过的发票：'
       + names.slice(0, 5).join('、') + (names.length > 5 ? ' 等' : '')
-      + '（取消勾选「跳过已合并过的发票」可重新导入）');
+      + '（无需重复打印；取消勾选「跳过已合并过的发票」可重新导入）', true);
     return skipped.length;
   }
   function recordMergedFiles() {
@@ -351,9 +356,9 @@
       : '';
     if (!files.length && (autoFiltered || skippedMerged)) {
       var bits = [];
-      if (skippedMerged) bits.push('已跳过 ' + skippedMerged + ' 张之前合并打印过的发票');
+      if (skippedMerged) bits.push('已跳过 ' + skippedMerged + ' 张已合并过的发票，无需重复打印');
       if (autoFiltered) bits.push('已自动排除 ' + autoFiltered + ' 个疑似非发票文件');
-      setStatus(prefix + bits.join('，') + '，未找到可拼版的发票');
+      setStatus(prefix + bits.join('，') + (autoFiltered ? '，未找到可拼版的发票' : ''));
     } else {
       setStatus(prefix + files.length + ' 个文件已就绪'
         + (skippedMerged ? '（已跳过 ' + skippedMerged + ' 张已合并发票）' : '')
