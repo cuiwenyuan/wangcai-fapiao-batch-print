@@ -80,6 +80,13 @@
     if (box) box.hidden = true;
   }
 
+  function clearMergedSkipNotices() {
+    var box = $('error-list');
+    if (!box) return;
+    Array.prototype.slice.call(box.children).forEach(function (d) {
+      if (d.className && /(^|\s)merged-skip(\s|$)/.test(d.className)) box.removeChild(d);
+    });
+  }
   function addError(msg, info) {
     var box = $('error-list');
     if (!box) return null;
@@ -299,9 +306,10 @@
     files = files.filter(function (f) { return skipped.indexOf(f) < 0; });
     for (var i = list.length - 1; i >= 0; i--) if (skipped.indexOf(list[i]) >= 0) list.splice(i, 1);
     var names = skipped.map(function (f) { return f.name; });
-    addError('已跳过 ' + skipped.length + ' 张已合并过的发票：'
+    var notice = addError('已跳过 ' + skipped.length + ' 张已合并过的发票：'
       + names.slice(0, 5).join('、') + (names.length > 5 ? ' 等' : '')
       + '（无需重复打印；取消勾选「跳过已合并过的发票」可重新导入）', true);
+    if (notice) notice.className += ' merged-skip';
     return skipped.length;
   }
   function recordMergedFiles() {
@@ -314,6 +322,7 @@
 
   async function handleFiles(incoming, e) {
     if (e !== epoch) return;
+    clearMergedSkipNotices();
     var added = [];
     for (var i = 0; i < incoming.length; i++) {
       if (e !== epoch) return;
@@ -1023,6 +1032,7 @@
     $('btn-clear-merged') && $('btn-clear-merged').addEventListener('click', function () {
       if (!WCF.MergedLog) return;
       WCF.MergedLog.clear();
+      clearMergedSkipNotices();
       files.forEach(function (f) { f.mergedBefore = false; });
       updateMergedCount();
       renderList();

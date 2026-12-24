@@ -343,7 +343,8 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           return els.map(d => ({ text: d.textContent, cls: d.className }));
         });
         ok('pro skip notice styled as info not error',
-          skipNoticeInfo.length === 1 && skipNoticeInfo[0].cls === 'info'
+          skipNoticeInfo.length === 1 && /info/.test(skipNoticeInfo[0].cls)
+          && /merged-skip/.test(skipNoticeInfo[0].cls)
           && !/⚠/.test(skipNoticeInfo[0].text), JSON.stringify(skipNoticeInfo));
         const skipStatus = await page.locator('#status').textContent();
         ok('pro skip status mentions skipped', /已跳过 1 张已合并发票/.test(skipStatus), skipStatus);
@@ -360,8 +361,23 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
         ok('pro all skipped status friendly', allSkipCount === '0'
           && /已跳过 1 张已合并过的发票，无需重复打印/.test(allSkipStatus)
           && !/未找到可拼版/.test(allSkipStatus), allSkipStatus);
-        ok('pro all skipped notice info only', allSkipInfo.length === 1 && allSkipInfo[0].cls === 'info'
+        ok('pro all skipped notice info only', allSkipInfo.length === 1 && /info/.test(allSkipInfo[0].cls)
+          && /merged-skip/.test(allSkipInfo[0].cls)
           && !/⚠/.test(allSkipInfo[0].text), JSON.stringify(allSkipInfo));
+        // 清空已合并记录后，残留的「已跳过」提示也应一并清除；再次选择时不出现旧提示
+        await page.click('#btn-clear-merged');
+        const afterClearErr = await page.locator('#error-list').textContent();
+        ok('pro clear merged removes stale skip notice',
+          afterClearErr.trim() === '' && !/已跳过/.test(await page.locator('#status').textContent()),
+          afterClearErr);
+        await page.setInputFiles('#file-input', path.join(ROOT, 'test/fixtures/invoice-1.pdf'));
+        await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        ok('pro re-import after clear has no stale skip notice',
+          (await page.locator('#file-count').textContent()).trim() === '1'
+          && !/已跳过/.test(await page.locator('#error-list').textContent())
+          && !/已跳过/.test(await page.locator('#status').textContent()));
+        await page.click('#btn-preview');
+        await page.waitForFunction(() => /拼版完成/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
         // 取消勾选「跳过已合并过的发票」：不跳过但保留并在列表标「已合并过」
         await page.uncheck('#skipMerged');
         await page.click('#btn-clear');
@@ -377,7 +393,8 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           && /历史记录/.test(keepRow.title) && /已合并打印过/.test(keepRow.title),
           keepCount + ' | ' + JSON.stringify(keepRow));
         ok('pro uncheck skip no skipped notice',
-          !/已跳过/.test(await page.locator('#status').textContent()));
+          !/已跳过/.test(await page.locator('#status').textContent())
+          && !/已跳过/.test(await page.locator('#error-list').textContent()));
         // CSV 与 Excel 查重口径一致：含「查重」列
         const csvEl = await page.evaluate(() => {
           const orig = WCF.CSV.download;
