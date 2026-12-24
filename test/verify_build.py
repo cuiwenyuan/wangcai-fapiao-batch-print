@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """构建产物门禁校验：对应 PRD §7.3 构建校验 + DEV_PLAN S4/S7 门禁。"""
 import os, re, sys, hashlib, struct, gzip
+from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDITS = ['lite', 'standard', 'pro', 'ultra']
@@ -35,15 +36,21 @@ def read(p):
     with open(os.path.join(ROOT, p), 'r', encoding='utf-8', errors='replace') as f:
         return f.read()
 
-# 当前版本号取自 build.pl 的 $VER；四档 HTML 文件名必须带该版本号后缀
-m_ver = re.search(r"my \$VER\s*=\s*'([^']+)'", read('build.pl'))
-VER = m_ver.group(1) if m_ver else ''
+# 版本号按构建当天日期动态生成（与 build.pl 的 strftime('%Y.%m%d', localtime) 一致）
+VER = 'v1.0.' + datetime.now().strftime('%Y.%m%d')
 
 fails, checks = [], []
 def ok(name, cond, detail=''):
     checks.append((name, bool(cond), detail))
     if not cond:
         fails.append(name + (' :: ' + detail if detail else ''))
+
+# 防止版本号回归为写死日期：写死会覆盖前一天已归档的带版本号产物
+bp_src = read('build.pl')
+ok('build version dynamic date',
+   "strftime('%Y.%m%d', localtime)" in bp_src
+   and re.search(r"my \$VER\s*=\s*'v1\.0\.'\s*\.\s*strftime", bp_src) is not None,
+   'build.pl $VER must derive from current build date')
 
 for ed in EDITS:
     path = 'dist/wangcai-fapiao-batch-print-%s-%s.html' % (ed, VER)

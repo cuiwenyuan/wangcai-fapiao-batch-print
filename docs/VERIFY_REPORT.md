@@ -1,7 +1,7 @@
 # 旺财发票打印助手 · 验证与验收报告
 
-> 版本：**v1.0.2026.1223** ｜ 日期：2026-12-23 ｜ 对应 DEV_PLAN §4 阶段 S3~S7  
-> 追踪基线：PRD v0.1 ｜ 构建产物：`dist/wangcai-fapiao-batch-print-{lite,standard,pro,ultra}-v1.0.2026.1223.html`（及同内容不带版本号固定最新版 `dist/wangcai-fapiao-batch-print-{lite,standard,pro,ultra}.html`）+ Ultra 本地资源包 `dist/wcf-ocr-pack-v1.0.2026.1223.wcfpack`
+> 版本：**v1.0.2026.1224** ｜ 日期：2026-12-24 ｜ 对应 DEV_PLAN §4 阶段 S3~S7  
+> 追踪基线：PRD v0.1 ｜ 构建产物：`dist/wangcai-fapiao-batch-print-{lite,standard,pro,ultra}-v1.0.2026.1224.html`（及同内容不带版本号固定最新版 `dist/wangcai-fapiao-batch-print-{lite,standard,pro,ultra}.html`）+ Ultra 本地资源包 `dist/wcf-ocr-pack-v1.0.2026.1224.wcfpack`；昨日 `v1.0.2026.1223` 归档产物已找回并保留在 `dist/`
 
 ## 1. 已执行验证与结果
 
@@ -10,7 +10,7 @@
 | 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **194/194 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **41/41 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
-| 构建产物门禁 | Python `test/verify_build.py` | **152/152 通过** | S4/S7 · NFR 隐私/体积/兼容 |
+| 构建产物门禁 | Python `test/verify_build.py` | **153/153 通过** | S4/S7 · NFR 隐私/体积/兼容 |
 | 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、每次点击选择文件夹均弹 Upload 确认说明、清单底部合计金额汇总与清空隐藏、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载、报销单生成后预览自动滚动到视口 | **77/77 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
@@ -42,20 +42,20 @@
 - 隐私层：`fetch` 被替换并 reject，外发计数从 0→1、拦截日志正确记录。
 - 四产物均含 CSP、应用代码标记、内联 pdf-lib。
 
-### 1.3 构建门禁覆盖点（152 项）
-每版本 36 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、产物文件名含当日版本号后缀（`wangcai-fapiao-batch-print-<版本>-<VER>.html`，VER 取自 `build.pl` 的 `$VER` 且匹配 `v1.0.yyyy.mmdd`）、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?` 及中文翻译「上传 N 个文件到此网站？」、`modal-emph` 加粗强调选择发票文件夹、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）、Ultra 步骤 1 标题外置（`#step-ocr` 为框外 `<h3 class="step">`，绿色 `.ocr-prep` 框内仅保留加载按钮/状态/提示，不再有 `ocr-prep-head`）、「生成预览与打印」上方功能区分割线（`<div class="step-sep">` + `.step-sep{` 样式）、报销单合并包报销单置首且预览自动滚动校正（`[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`、`scrollToPreviewBox` 与 `behavior: 'auto'`）、不带版本号固定最新版产物存在且与带版本号产物逐字节一致（`wangcai-fapiao-batch-print-<版本>.html` 与 `wangcai-fapiao-batch-print-<版本>-<VER>.html`）；另加 8 项 OCR 资源包检查（文件名带当日版本号后缀 `wcf-ocr-pack-<VER>.wcfpack`、magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
+### 1.3 构建门禁覆盖点（153 项）
+每版本 36 项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、产物文件名含当日版本号后缀（`wangcai-fapiao-batch-print-<版本>-<VER>.html`，VER 取自 `build.pl` 的 `$VER` 且匹配 `v1.0.yyyy.mmdd`）、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（`maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案逐档核对）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?` 及中文翻译「上传 N 个文件到此网站？」、`modal-emph` 加粗强调选择发票文件夹、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）、Ultra 步骤 1 标题外置（`#step-ocr` 为框外 `<h3 class="step">`，绿色 `.ocr-prep` 框内仅保留加载按钮/状态/提示，不再有 `ocr-prep-head`）、「生成预览与打印」上方功能区分割线（`<div class="step-sep">` + `.step-sep{` 样式）、报销单合并包报销单置首且预览自动滚动校正（`[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`、`scrollToPreviewBox` 与 `behavior: 'auto'`）、不带版本号固定最新版产物存在且与带版本号产物逐字节一致（`wangcai-fapiao-batch-print-<版本>.html` 与 `wangcai-fapiao-batch-print-<版本>-<VER>.html`）；另加 1 项版本号动态日期检查（`build.pl` 必须用 `strftime('%Y.%m%d', localtime)` 按构建当天日期生成 `$VER`，禁止写死日期覆盖老版本）；另加 8 项 OCR 资源包检查（文件名带当日版本号后缀 `wcf-ocr-pack-<VER>.wcfpack`、magic、version、必需条目、gzip 标志、长度一致、体积上限等）。
 
 ## 2. 构建产物
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 658,655 B | 2,097,152 B | `df4f8938d8c6ebef` |
-| Standard | 712,839 B | 5,242,880 B | `7f7ce3f56189d117` |
-| Pro | 712,708 B | 10,485,760 B | `241d6e7089ff4b49` |
-| Ultra | 813,512 B | 2,097,152 B | `e41a05c6751e5692` |
+| Lite | 658,655 B | 2,097,152 B | `f97e7ed14706b3f7` |
+| Standard | 712,839 B | 5,242,880 B | `406650d6e4dc2dad` |
+| Pro | 712,708 B | 10,485,760 B | `4ec0cbc9ceeea783` |
+| Ultra | 813,512 B | 2,097,152 B | `aa19c269d1b98574` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
-> 本轮（2026-12-23）按 `v1.0.2026.1223` 重建，四档各 2 份 HTML（带版本号后缀 + 固定无后缀最新版，逐字节一致）与资源包均通过体积门禁、SHA-256 与隐私门禁。Ultra 主 HTML 约 0.77MiB，连同资源包约 7.56MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
+> 本轮（2026-12-24）按 `v1.0.2026.1224` 重建，四档各 2 份 HTML（带版本号后缀 + 固定无后缀最新版，逐字节一致）与资源包均通过体积门禁、SHA-256 与隐私门禁；昨日 `v1.0.2026.1223` 归档产物已找回并保留（Lite `df4f8938d8c6ebef`、Standard `40c5797466e5bc81`、Pro `4a89bcd4b27b624a`、Ultra `4f06684ba6985147`）。Ultra 主 HTML 约 0.77MiB，连同资源包约 7.56MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。
 
 > 注：页面 VI 已按微信小程序 / WeUI 官方视觉语言调整（微信绿 `#07C160`、灰底 `#EDEDED`、系统字体栈、圆角卡片、细分割线），样式位于 `src/ui/style.css`，四档均已重新构建。
 
@@ -211,6 +211,7 @@
 | **landing page 截图更新并新增 Pro / Ultra 界面截图**（用户要求：更新第一个截图、增加 Pro 与 Ultra 版界面截图，页面内用 base64 内嵌） | 原产品截图 2 张均为旧版界面（`v1.0.2026.1218`、旧上限 25MB/300），与当前 `v1.0.2026.1223` 界面和单文件上限不一致；缺少 Pro 与 Ultra 版界面展示 | 用 playwright-core 驱动系统 Edge 加载当前 `v1.0.2026.1223` 构建产物重拍：① 主界面（Standard，导入 2 张滴滴测试发票，展示分步骤引导、识别完成进度与用时、清单合计 ¥73.18，覆盖 `docs/landing/assets/app-ui.jpg`）；② 新增 Pro 完整版界面（勾选一式两份、预计 2 张 A4、财务交付（Pro）与 8MB/300 提示，新增 `docs/landing/assets/pro-ui.jpg`）；③ 新增 Ultra OCR版界面（加载本地 `wcf-ocr-pack-v1.0.2026.1223.wcfpack`，导入合成示例餐饮发票图片经本地 OCR 识别出 OCR 标记、餐饮费与 ¥128.50，合计 ¥201.68，新增 `docs/landing/assets/ultra-ui.jpg`）。三份 landing HTML 全部以 `data:image/jpeg;base64` 内嵌图片、无外部图片引用：`index.html` 共 4 图（主界面 / 批量合并预览 / Pro / Ultra），`index-b.html` 与 `index-c.html`（三档版，不含 Ultra 档）共 3 图（主界面 / 预览 / Pro），同步更新主界面 alt 与 figcaption；保留原预览截图（已脱敏）。页面实测嵌入图片全部加载成功（broken=0）。仅改 landing 文档与静态资源，未改动业务代码与构建产物 |
 | **PDF 数电票销方/购买方识别颠倒；CSV 与 Excel 需同时输出销方和购买方**（用户反馈） | 用户反馈 + 代码审查：`extract.js` 旧 `fallbackRoles()` 把标签集中版式里先出现的公司名当销方、后出现的当购买方，而数电票正文通常先列购买方后列销售方（真实滴滴测试票也是 `上海行远` 购买方在前、`北京滴滴` 销方在后）；且 `销售方/购买方[^\n]{0,4}名称` 在角色表头相邻时会跨过对方标签误匹配；Excel 明细台账只有销方列 | ① `extract.js`：内联标签正则改为 `角色(?:信息)?名称` 紧邻匹配并加角色/标签前瞻，先锚定企业后缀再贪婪回溯取完整公司名（不吞项目名、不跨角色标签）；新增 `partiesGrouped()` 识别角色表头集中出现，跳过不可靠的字符距离匹配；`fallbackRoles()` 按值顺序映射 `cs[0]→购买方、cs[1]→销方`，已知一个角色时另一个取剩余公司名，`companyNames()` 清洗角色标签并兼容冒号/空白边界。真实滴滴发票 A/B 提取验证：A 销方 `北京滴滴出行科技有限公司`、购买方 `上海行远信息技术有限公司`（此前销方为空），B 销方 `上海滴滴畅行科技有限公司`、购买方 `上海行远信息技术有限公司`。② `csv.js` 已有「销方」「购买方」双列；`excel.js` 明细台账新增「购买方」列，金额数值列索引 4→5。③ 单测 178→194（角色识别 8 类版式回归 + XML 购买方 + Excel 双列/数值列 + CSV 双列）；`VERIFY_REPORT`/`README` 同步口径。四档重建、门禁 152/152、单测 194/194、集成 41/41、E2E 77/77 全通过 |
 | **发版规则再调整：四档每档同时发布 2 份 HTML（带版本号后缀 + 不带版本号固定最新版）**（用户要求） | 仅发布带当日版本号后缀的 `wangcai-fapiao-batch-print-<版本>-<VER>.html`，用户希望另有一份不带版本号的固定文件名作为最新版 | `build.pl` 每档同时写入 `dist/wangcai-fapiao-batch-print-<版本>-<VER>.html` 与 `dist/wangcai-fapiao-batch-print-<版本>.html`（同内容，共 8 份 HTML，另 Ultra OCR 资源包仍为 `wcf-ocr-pack-<VER>.wcfpack`），构建汇总分别打印两份体积/SHA-256；`test/verify_build.py` 每档新增 2 项检查（不带版本号最新版存在、与带版本号产物逐字节一致；门禁 144→152）；`README.md`、`docs/PRD.md/html`、`docs/VERIFY_REPORT.md` 同步发版规则与示例文件名。本地构建验证：门禁 152/152、单测 194/194、集成 41/41、E2E 77/77 全通过 |
+| **版本号写死导致 2026-12-24 的新版覆盖昨日 `v1.0.2026.1223` 产物；发版规则改为动态取当天日期**（用户反馈） | `build.pl` 中 `$VER` 写死为 `v1.0.2026.1223`，跨日后重新构建覆盖了昨日带版本号归档产物 | ① 从版本库提交 `732a44c` 完整找回昨日四档 `v1.0.2026.1223` HTML 与 `wcf-ocr-pack-v1.0.2026.1223.wcfpack` 并恢复 SHA-256（Lite `df4f8938d8c6ebef`、Standard `40c5797466e5bc81`、Pro `4a89bcd4b27b624a`、Ultra `4f06684ba6985147`）；② `build.pl` 的 `$VER` 改为 `'v1.0.' . strftime('%Y.%m%d', localtime)`，构建时动态取当天日期（今日生成 `v1.0.2026.1224`，不再触碰 `1223` 文件；OCR 包同步生成 `wcf-ocr-pack-v1.0.2026.1224.wcfpack`，旧包保留）；③ `test/verify_build.py`、`test/run_integration.js`、`test/run_e2e.js` 不再解析写死的 `$VER`，改为与构建同口径按当天日期推导；门禁新增 1 项动态日期防回归断言（152→153）；④ `README.md`、`docs/PRD.md/html`、`docs/VERIFY_REPORT.md` 同步当日版本与说明。今日 `v1.0.2026.1224` 构建验证：门禁 153/153、单测 194/194、集成 41/41、E2E 77/77 全通过；`dist/` 同时保留 `1223` 与 `1224` 两套归档产物，固定无后缀最新版指向 `1224` |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 
@@ -240,7 +241,7 @@
 
 ```bash
 perl build.pl                                                       # 构建
-py -3 test/verify_build.py                                          # 门禁校验（152 项）
+py -3 test/verify_build.py                                          # 门禁校验（153 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（194 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（41 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）

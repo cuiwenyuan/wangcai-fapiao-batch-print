@@ -5,9 +5,10 @@ const vm = require('vm');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const BUILD_PERL = fs.readFileSync(path.join(ROOT, 'build.pl'), 'utf8');
-const VER = (BUILD_PERL.match(/my \$VER\s*=\s*'([^']+)'/) || [])[1];
-if (!VER) throw new Error('build.pl 缺少 $VER 版本号');
+// 与 build.pl 一致：版本号按构建当天日期动态生成（v1.0.<年>.<月日>）
+const _d = new Date();
+const _p2 = (n) => String(n).padStart(2, '0');
+const VER = `v1.0.${_d.getFullYear()}.${_p2(_d.getMonth() + 1)}${_p2(_d.getDate())}`;
 let pass = 0, fail = 0;
 function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail++; console.log('FAIL ' + n + (d !== undefined ? ' :: ' + d : '')); } }
 

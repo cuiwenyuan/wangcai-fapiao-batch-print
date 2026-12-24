@@ -9,8 +9,10 @@ use warnings;
 use File::Basename qw(dirname);
 use Digest::SHA qw(sha256_hex);
 use IO::Compress::Gzip qw(gzip);
+use POSIX qw(strftime);
 my $ROOT = dirname(__FILE__);
-my $VER  = 'v1.0.2026.1223';
+# 版本号按构建当天日期动态生成（v1.0.<年>.<月日>），每天发布新版本时不会覆盖前一天已归档的带版本号产物
+my $VER  = 'v1.0.' . strftime('%Y.%m%d', localtime);
 
 sub slurp {
     my ($p) = @_;
