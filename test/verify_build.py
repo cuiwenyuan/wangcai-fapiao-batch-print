@@ -152,7 +152,8 @@ for ed in EDITS:
        and ('id="merged-count"' in s) == want_skip)
     ok(ed + ' skip merged notice info style',
        'error-list div.info' in s and "d.className = 'info'" in app and '无需重复打印' in app
-       and 'function clearMergedSkipNotices()' in app and "notice.className += ' merged-skip'" in app)
+       and 'function clearMergedSkipNotices()' in app and "notice.className += ' merged-skip'" in app
+       and 'WCF.MergedLog.keyOf(f.record, f.name, f.size)' in app)
     # 方案 A：MergedLog 独立模块仅 Pro / Ultra 内联；Standard 仅批内查重（纯内存）
     ok(ed + ' merged log module ' + ('present' if want_skip else 'absent'),
        ('==== p1/mergedlog.js ====' in s) == want_skip

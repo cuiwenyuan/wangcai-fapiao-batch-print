@@ -314,6 +314,17 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           && storedKeys.raw.indexOf('invoice-1.pdf') < 0 && storedKeys.raw.indexOf('12345671') < 0,
           storedKeys.raw);
         ok('pro invoice content writes stay 0', storedKeys.writes === '0', storedKeys.writes);
+        // 刚拼版完清单里还留着这张发票：再次选择同一张时应连清单里的旧副本一起移除，避免出现「已跳过」却仍可打印
+        await page.setInputFiles('#file-input', path.join(ROOT, 'test/fixtures/invoice-1.pdf'));
+        await page.waitForFunction(() => /已跳过/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        const reselectStatus = (await page.locator('#status').textContent()).trim();
+        const reselectRows = await page.locator('#file-list .file-row').count();
+        ok('pro reselect after preview clears list too',
+          reselectRows === 0 && (await page.locator('#file-count').textContent()).trim() === '0'
+          && /已跳过 1 张已合并过的发票，无需重复打印/.test(reselectStatus)
+          && !/已就绪/.test(reselectStatus), reselectRows + ' | ' + reselectStatus);
+        ok('pro reselect after preview keeps merged count',
+          (await page.locator('#merged-count').textContent()).trim() === '1');
         // 版本更新后 HTML 文件名不同：同浏览器 file:// 同源仍共享 localStorage，已合并记录不丢
         await page.goto('file:///' + path.join(ROOT, 'dist/wangcai-fapiao-batch-print-pro.html').replace(/\\/g, '/'));
         await page.waitForTimeout(400);

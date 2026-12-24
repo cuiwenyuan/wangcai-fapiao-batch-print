@@ -303,7 +303,11 @@
     if (!WCF.FEATURES || !WCF.FEATURES.pro || !WCF.MergedLog || !cb || !cb.checked) return 0;
     var skipped = list.filter(function (f) { return WCF.MergedLog.has(f.record, f.name, f.size); });
     if (!skipped.length) return 0;
-    files = files.filter(function (f) { return skipped.indexOf(f) < 0; });
+    var keys = skipped.map(function (f) { return WCF.MergedLog.keyOf(f.record, f.name, f.size); });
+    /* 清单中可能还留着同一张发票（如刚拼版完又选了一次）：按同一指纹一并移除，避免「已跳过」后仍能再打印 */
+    files = files.filter(function (f) {
+      return keys.indexOf(WCF.MergedLog.keyOf(f.record, f.name, f.size)) < 0;
+    });
     for (var i = list.length - 1; i >= 0; i--) if (skipped.indexOf(list[i]) >= 0) list.splice(i, 1);
     var names = skipped.map(function (f) { return f.name; });
     var notice = addError('已跳过 ' + skipped.length + ' 张已合并过的发票：'
