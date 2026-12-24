@@ -389,7 +389,7 @@
             addError(f.name + '：OFD 识别失败 ' + ((e && e.message) || e));
           }
         } else {
-          addError(f.name + '：OFD 为版式文件，暂仅支持识别入账；请从税务系统另存为 PDF 打印件后再拼版。');
+          addError(f.name + '：OFD 字段识别仅 Ultra OCR 版支持；请从税务系统另存为 PDF 打印件后再拼版。');
           f.record.ofdOnly = true;
         }
       } else if (/\.xml$/.test(lower) && WCF.Formats) {
@@ -637,7 +637,7 @@
     var docs = await collectInputDocs();
     if (e !== epoch) return null;
     if (!docs.length) {
-      setStatus('没有可拼版的 PDF：OFD/XML 仅识别入账，请从税务系统另存 PDF 打印件后再拼版', true);
+      setStatus('没有可拼版的 PDF：XML/OFD 不参与拼版，请从税务系统另存 PDF 打印件后再拼版', true);
       return null;
     }
     try {

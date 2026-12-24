@@ -18,8 +18,8 @@ EDITION_EXTS = {
 }
 EDITION_ACCEPT_HINTS = {
     'lite': '支持数电发票 PDF',
-    'standard': '支持 PDF / OFD / XML / PNG / JPG / WebP',
-    'pro': '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC',
+    'standard': '支持 PDF / XML / PNG / JPG / WebP（OFD 请另存 PDF）',
+    'pro': '支持 PDF / XML / PNG / JPG / WebP / HEIC（OFD 请另存 PDF）',
     'ultra': '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC · 图片/扫描件可本地 OCR',
 }
 # 版本标价（与落地页 / build.pl 的 price 保持一致）：页脚版本名后的括号内容

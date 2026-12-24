@@ -211,10 +211,10 @@
 - **FR-06 信息提取与统计**：从 PDF 文本层提取金额、发票号码、日期、销方；火车票发票（铁路电子客票发票）额外识别乘车人、车次、行程区间、票价等字段；实时汇总；导出 CSV / Excel。
 - **FR-07 查重**：按发票号码 + 金额指纹比对，重复票标红并提示；跨批次可导入历史台账（仅本地文件）。
 - **FR-08 报销单**：内置费用/差旅模板，可识别填充或手填；报销单与发票合并为一份可打印 PDF；导出明细 Excel。
-- **FR-09 格式扩展**：**数电票 XML** 结构化解析；**OFD** 识别入账（Standard/Pro 走页面或文本路线并提示打印另存官方 PDF，Ultra 额外支持 `<TextCode>` 字段识别与图片型 OFD 的本地 OCR 兜底）；JPG/PNG/WebP 照片转 PDF，HEIC 由 Pro/Ultra 支持。
+- **FR-09 格式扩展**：**数电票 XML** 结构化解析（Standard/Pro/Ultra）；**OFD** 字段识别（`<TextCode>`）与图片型 OFD 的本地 OCR 兜底仅 Ultra 支持，Standard/Pro 导入 OFD 时提示从税务系统另存 PDF 打印件后再拼版；JPG/PNG/WebP 照片转 PDF（Standard/Pro/Ultra），HEIC 由 Pro/Ultra 支持。
 - **FR-10 一键复制副本**：为同票多份场景生成副本（合规边界见 §10 D，需加合规提示 + 二次确认）。
 - **FR-11 排序与重命名**：按开票日期 / 金额 / 文件名排序；按发票字段（票号、日期、金额、销方）批量重命名导出文件。
-- **FR-12 财务三表 Excel**：明细台账 + 费用分类汇总 + 查重核查表，参考票汇 Pro。
+- **FR-12 财务四表 Excel**：明细台账 + 报销分类汇总 + 报税分类汇总 + 查重核查表。
 
 ### 5.3 P2 · 可以有
 
@@ -232,12 +232,12 @@
 | 子版本 | 对应决策项 | 单文件 / 单批上限 | 体积门禁 | 内置能力 | 适用人群 |
 | --- | --- | --- | --- | --- | --- |
 | **Lite 轻量版** | A-方案C（无文本提取） | 2MB / 20 | **< 2MB** | PDF 导入、**2/3/4/6/10 合 1 + 自定义行列**、裁剪线/编号、打印/下载、CSP + 隐私自检；**不做识别/统计** | 只需拼版打印、追求极致轻量与内网分发 |
-| **Standard 标准版** | A-方案B + B-方案A（OFD 页面图像） | 5MB / 100 | **< 5MB** | Lite 全部 + **信息提取与查重**（金额/票号/汇总）+ 数电票 XML + OFD 页面图像 + JPG/PNG/WebP + 报销单/Excel/财务三表 | 绝大多数财务、代账、报销场景 |
-| **Pro 完整版** | A-方案A + C-方案A（HEIC）+ 财务交付增强 | 8MB / 300 | **< 10MB** | Standard 全部 + 完整识别 + HEIC + 一式两份；**OFD 走页面图像路线**，不保留文字层与签章 | 事务所、企业财务共享中心、复杂格式场景 |
+| **Standard 标准版** | A-方案B + B-方案A（XML + 图片） | 5MB / 100 | **< 5MB** | Lite 全部 + **信息提取与查重**（金额/票号/汇总）+ 数电票 XML + JPG/PNG/WebP + 报销单/Excel/财务四表 | 绝大多数财务、代账、报销场景 |
+| **Pro 完整版** | A-方案A + C-方案A（HEIC）+ 财务交付增强 | 8MB / 300 | **< 10MB** | Standard 全部 + 完整识别 + HEIC + 一式两份（不解析 OFD，导入时提示另存官方 PDF） | 事务所、企业财务共享中心、复杂格式场景 |
 | **Ultra OCR版** | B-方案C（OFD 字段）+ G（本地 OCR） | 10MB / 500 | 主 HTML **< 2MB** + 本地 `.wcfpack` | Pro 全部能力 + **OFD `<TextCode>` 字段识别** + 图片/扫描 PDF/图片型 OFD 本地 OCR；不联网、不写缓存 | 扫描件、图片型 OFD、无文本层 PDF 需要本地识别的场景 |
 
 - 版本差异通过**构建期 feature flag** 控制：Lite `{}` → Standard `{extract, formats}` → Pro `{extract, formats, pro}` → Ultra `{extract, formats, pro, ofd, ocr}`；不维护四份分叉代码。
-- Ultra 的主 HTML 保持轻量，OCR/OFD 能力由用户本地选择的 `.wcfpack` 提供；该资源包不入库、不联网、不写缓存。
+- Ultra 的主 HTML 保持轻量，OFD 字段识别已内置，本地 OCR 所需的引擎与语言数据由用户本地选择的 `.wcfpack` 提供；该资源包不入库、不联网、不写缓存。
 - 官网/仓库首页明确四档对比表，用户按需求下载；Lite/Standard/Pro 保留现有买断价格与三版本全家桶，Ultra 单独咨询购买；**产品功能不设次数/天、不设 VIP**。
 - 命名参考：erma0/fapiao-print 的「轻量版 / OCR 版 / 绿色版」发行策略已被市场验证。
 
@@ -282,9 +282,9 @@
 | --- | --- | --- |
 | PDF 拼版 / 合并 | **pdf-lib**（内联） | 纯 JS、可复制页面内容流做矢量变换；避免栅格化导致印章/二维码失真 |
 | 文本层提取 | pdf.js / pdf-lib 内容流解析 | Lite 不带；Standard/Pro/Ultra 提取文本层字段；见 §5.4 |
-| OFD | ZIP/XML 解析 | Standard/Pro 识别入账并提示另存官方 PDF；Ultra 额外解析 `<TextCode>` 字段并对图片型 OFD 走 OCR |
+| OFD | ZIP/XML 解析 | 仅 Ultra 解析 `<TextCode>` 字段并对图片型 OFD 走 OCR；Standard/Pro 提示另存官方 PDF |
 | 数电票 XML | 结构化 XML 解析 | 确定性高、体积省，优先于 OCR |
-| Excel | SheetJS 内联或手写极简 XLSX 生成 | Standard/Pro/Ultra 内置财务三表；Lite 不内置 |
+| Excel | SheetJS 内联或手写极简 XLSX 生成 | Standard/Pro/Ultra 内置财务四表；Lite 不内置 |
 | 图片 / HEIC | Canvas；HEIC 解码 | Pro/Ultra 支持 HEIC；避免 Lite/Standard 体积失控 |
 | 本地 OCR | tesseract.js + `tessdata_fast` + 本地 `.wcfpack` | 仅 Ultra；core 内嵌 Worker、语言数据从资源包读入，`cacheMethod:'none'`；不联网、不写缓存 |
 | 打包 | Perl `build.pl` + 内联脚本 | 构建期把 JS/CSS/库内联，产出四个单文件 HTML + 一个 Ultra OCR 资源包 |
@@ -330,7 +330,7 @@
 | # | 决策项 | 最终结论 |
 | --- | --- | --- |
 | **A** | 中文识别能力 vs 单文件体积 | **四档递增**：Lite 无识别 / Standard 信息提取 / Pro 完整识别 / Ultra 再叠加本地 OCR；见 §5.4 |
-| **B** | OFD 支持深度 | Standard/Pro 识别入账并提示另存官方 PDF；Ultra 额外做 `<TextCode>` 字段识别与图片型 OFD 的 OCR 兜底 |
+| **B** | OFD 支持深度 | 仅 Ultra 做 `<TextCode>` 字段识别与图片型 OFD 的 OCR 兜底；Standard/Pro 提示另存官方 PDF |
 | **C** | HEIC 支持 | **做**：Pro/Ultra 支持；Lite/Standard 不含，避免体积失控 |
 | **D** | 「一键复制副本绕过 MD5 去重」 | **做**：每次弹合规提示 + 二次确认；仅本地记录，不上传 |
 | **E** | 开源 / 授权 | **全部 MIT**：代码、模板、构建脚本统一 MIT，允许商用、fork、内网私有化 |

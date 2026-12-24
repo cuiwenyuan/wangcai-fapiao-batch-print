@@ -221,10 +221,10 @@
 <li><b>FR-06</b> 金额/号码/日期/销方提取；火车票发票识别乘车人、车次、行程、票价；汇总、CSV/Excel</li>
 <li><b>FR-07</b> 查重（号码+金额指纹），重复标红，可导入本地台账</li>
 <li><b>FR-08</b> 报销单（费用/差旅模板），与发票合并打印，导出 Excel</li>
-<li><b>FR-09</b> 数电票 XML、OFD（页面图像，提示不保留文字层/签章）、JPG/PNG/WebP</li>
+<li><b>FR-09</b> 数电票 XML（结构化解析）；OFD 字段识别与图片型 OFD 本地 OCR 仅 Ultra，Standard/Pro 导入 OFD 提示另存官方 PDF；JPG/PNG/WebP</li>
 <li><b>FR-10</b> 一键复制副本（合规提示 + 二次确认）</li>
 <li><b>FR-11</b> 按开票日期/金额/文件名排序；按票号/日期/金额/销方批量重命名</li>
-<li><b>FR-12</b> 财务三表 Excel：明细台账 + 费用分类汇总 + 查重核查表</li>
+<li><b>FR-12</b> 财务四表 Excel：明细台账 + 报销分类汇总 + 报税分类汇总 + 查重核查表</li>
 </ul>
 <h3><span class="pill p2">P2</span> 可以有</h3>
 <p>移动端响应式与微信文件导入｜抬头/税号核验、跨月台账、验真辅助｜模板配置导入导出｜English UI 与无障碍。</p>
@@ -236,13 +236,13 @@
 <table>
 <tr><th>子版本</th><th>单文件 / 单批上限</th><th>体积门禁</th><th>内置能力</th><th>适用</th></tr>
 <tr><td><b>Lite 轻量版</b></td><td>2MB / 20</td><td><b>&lt; 2MB</b></td><td>PDF 导入、2/3/4/6/10 合 1 + 自定义行列、裁剪线/编号、打印/下载、CSP+自检；<b>不做识别统计</b></td><td>只需拼版打印、内网分发</td></tr>
-<tr><td><b>Standard 标准版</b></td><td>5MB / 100</td><td><b>&lt; 5MB</b></td><td>Lite 全部 + 信息提取/查重 + 数电票 XML + OFD 页面图像 + 图片 + 报销单/Excel/财务三表</td><td>财务、代账、报销主流场景</td></tr>
-<tr><td><b>Pro 完整版</b></td><td>8MB / 300</td><td><b>&lt; 10MB</b></td><td>Standard 全部 + 完整识别 + HEIC + 一式两份；OFD 走页面图像路线，提示另存官方 PDF</td><td>事务所、财务共享中心、复杂格式</td></tr>
+<tr><td><b>Standard 标准版</b></td><td>5MB / 100</td><td><b>&lt; 5MB</b></td><td>Lite 全部 + 信息提取/查重 + 数电票 XML + 图片 + 报销单/Excel/财务四表</td><td>财务、代账、报销主流场景</td></tr>
+<tr><td><b>Pro 完整版</b></td><td>8MB / 300</td><td><b>&lt; 10MB</b></td><td>Standard 全部 + 完整识别 + HEIC + 一式两份（不解析 OFD，导入时提示另存官方 PDF）</td><td>事务所、财务共享中心、复杂格式</td></tr>
 <tr><td><b>Ultra OCR版</b></td><td>10MB / 500</td><td>主 HTML <b>&lt; 2MB</b> + 本地资源包</td><td>Pro 全部能力 + OFD <code>&lt;TextCode&gt;</code> 字段识别 + 图片/扫描 PDF/图片型 OFD 本地 OCR；不联网、不写缓存</td><td>扫描件、图片型 OFD、无文本层 PDF</td></tr>
 </table>
 <ul>
 <li>版本差异通过<b>构建期 feature flag</b> 控制：Lite <code>{}</code> → Standard <code>{extract, formats}</code> → Pro <code>{extract, formats, pro}</code> → Ultra <code>{extract, formats, pro, ofd, ocr}</code>；不维护四份分叉代码。</li>
-<li>Ultra 主 HTML 保持轻量，OCR/OFD 能力由用户本地选择的 <code>.wcfpack</code> 提供；该资源包不入库、不联网、不写缓存。</li>
+<li>Ultra 主 HTML 保持轻量，OFD 字段识别已内置，本地 OCR 所需的引擎与语言数据由用户本地选择的 <code>.wcfpack</code> 提供；该资源包不入库、不联网、不写缓存。</li>
 <li>首页给四档对比表；Lite/Standard/Pro 保留现有价格与三版本全家桶，Ultra 单独咨询购买；<b>产品功能不设次数/天、不设 VIP</b>。</li>
 <li>命名参考：erma0/fapiao-print 的「轻量版/OCR 版/绿色版」已被市场验证。</li>
 </ul>
@@ -265,9 +265,9 @@
 <tr><th>能力</th><th>候选</th><th>取舍</th></tr>
 <tr><td>PDF 拼版/合并</td><td><b>pdf-lib</b>（内联）</td><td>复制页面内容流做矢量变换，保障印章/二维码清晰</td></tr>
 <tr><td>文本层提取</td><td>pdf.js / pdf-lib 内容流解析</td><td>Lite 不带；Standard/Pro/Ultra 提取文本层字段（§5.4）</td></tr>
-<tr><td>OFD</td><td>ZIP/XML 解析</td><td>Standard/Pro 识别入账并提示另存官方 PDF；Ultra 额外解析 <code>&lt;TextCode&gt;</code> 并对图片型 OFD 走 OCR</td></tr>
+<tr><td>OFD</td><td>ZIP/XML 解析</td><td>仅 Ultra 解析 <code>&lt;TextCode&gt;</code> 并对图片型 OFD 走 OCR；Standard/Pro 提示另存官方 PDF</td></tr>
 <tr><td>数电票 XML</td><td>结构化解析</td><td>确定性高、体积省，优先于 OCR</td></tr>
-<tr><td>Excel</td><td>SheetJS 或手写 XLSX</td><td>Standard/Pro/Ultra 内置财务三表；Lite 不内置</td></tr>
+<tr><td>Excel</td><td>SheetJS 或手写 XLSX</td><td>Standard/Pro/Ultra 内置财务四表；Lite 不内置</td></tr>
 <tr><td>图片/HEIC</td><td>Canvas；HEIC 解码</td><td>Pro/Ultra 支持 HEIC；Lite/Standard 不含</td></tr>
 <tr><td>本地 OCR</td><td>tesseract.js + <code>tessdata_fast</code> + 本地 <code>.wcfpack</code></td><td>仅 Ultra；core 内嵌 Worker，语言数据从资源包读入，<code>cacheMethod:'none'</code></td></tr>
 <tr><td>打包</td><td>Perl <code>build.pl</code> + 内联脚本</td><td>构建四个单文件 HTML + 一个 Ultra OCR 资源包</td></tr>
@@ -294,7 +294,7 @@
 <table>
 <tr><th>#</th><th>决策项</th><th>最终结论</th></tr>
 <tr><td><b>A</b></td><td>中文识别 vs 体积</td><td><b>四档递增</b>：Lite 无识别 / Standard 信息提取 / Pro 完整识别 / Ultra 再叠加本地 OCR</td></tr>
-<tr><td><b>B</b></td><td>OFD 深度</td><td>Standard/Pro 识别入账并提示另存官方 PDF；Ultra 额外做 <code>&lt;TextCode&gt;</code> 字段识别与图片型 OFD 的 OCR 兜底</td></tr>
+<tr><td><b>B</b></td><td>OFD 深度</td><td>仅 Ultra 做 <code>&lt;TextCode&gt;</code> 字段识别与图片型 OFD 的 OCR 兜底；Standard/Pro 提示另存官方 PDF</td></tr>
 <tr><td><b>C</b></td><td>HEIC</td><td><b>做</b>：Pro/Ultra 支持；Lite/Standard 不含</td></tr>
 <tr><td><b>D</b></td><td>复制副本绕 MD5</td><td><b>做</b>：合规提示 + 二次确认，仅本地记录</td></tr>
 <tr><td><b>E</b></td><td>开源/授权</td><td><b>全部 MIT</b>：代码、模板、构建脚本统一，允许商用与私有化</td></tr>

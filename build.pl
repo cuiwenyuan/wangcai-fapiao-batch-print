@@ -64,7 +64,7 @@ my %EDITIONS = (
         label => 'Standard 标准版',
         price => '个人 ¥29 / 企业 ¥199',
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp',
-        accept_hint => '支持 PDF / OFD / XML / PNG / JPG / WebP',
+        accept_hint => '支持 PDF / XML / PNG / JPG / WebP（OFD 请另存 PDF）',
         features => { extract => 1, formats => 1, pro => 0 },
         limits => { mb => 5, files => 100 },
         steps => { import => 1, layout => 2, preview => 3, finance => 4 },
@@ -101,7 +101,7 @@ HTML
         label => 'Pro 完整版',
         price => '个人 ¥49 / 企业 ¥299',
         accept => '.pdf,.ofd,.xml,.jpg,.jpeg,.png,.webp,.heic',
-        accept_hint => '支持 PDF / OFD / XML / PNG / JPG / WebP / HEIC',
+        accept_hint => '支持 PDF / XML / PNG / JPG / WebP / HEIC（OFD 请另存 PDF）',
         features => { extract => 1, formats => 1, pro => 1 },
         limits => { mb => 8, files => 300 },
         steps => { import => 1, layout => 2, preview => 3, finance => 4 },
@@ -125,7 +125,7 @@ HTML
       <button type="button" id="btn-reimburse-view" class="mini-btn">查看预览</button>
     </span>
   </div>
-  <p class="hint">Pro：一式两份、自动裁边、OFD/HEIC 扩展、报销单与发票合并打印。OFD 走页面图像路线，不保留文字层与签章。</p>
+  <p class="hint">Pro：一式两份、自动裁边、HEIC 扩展、报销单与发票合并打印；XML 可识别入账。OFD 字段识别仅 Ultra 支持，导入 OFD 请另存 PDF 后参与拼版。</p>
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
