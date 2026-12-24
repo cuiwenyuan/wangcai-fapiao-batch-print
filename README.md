@@ -27,11 +27,11 @@ perl build.pl
 | `wangcai-fapiao-batch-print-lite-v1.0.2026.1224.html` | Lite 轻量版 | < 2MB | PDF 拼版（2/3/4/6/10 合 1 + 自定义行列）、裁剪线/编号、打印/下载、CSP + 隐私自检（仅导入 `.pdf`） |
 | `wangcai-fapiao-batch-print-standard-v1.0.2026.1224.html` | Standard 标准版 | < 5MB | Lite + 信息提取（数电票、铁路/航空/网约车等票种字段、报税与报销双分类）、查重、报销单（仅下载报销单 PDF 或与发票合并预览/打印）、CSV/财务四表 Excel、数电票 XML 入账识别（导入 OFD 会提示另存 PDF 打印件；OFD 字段识别为 Ultra 专属）、图片入清单（标「图片·未校验」，非 OCR 不判内容）、「疑似非发票」特征提示（不阻断，支持一键移除或勾选导入后自动排除） |
 | `wangcai-fapiao-batch-print-pro-v1.0.2026.1224.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、完整财务交付（导入 OFD 提示另存 PDF 打印件；OFD 字段识别为 Ultra 专属） |
-| `wangcai-fapiao-batch-print-ultra-v1.0.2026.1224.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件/单批上限最高 |
+| `wangcai-fapiao-batch-print-ultra-v1.0.2026.1224.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单批上限最高（500 份） |
 
 > 每档同时另有不带版本号后缀的固定最新版：`wangcai-fapiao-batch-print-{lite,standard,pro,ultra}.html`，内容与上表对应带版本号文件逐字节一致。
 
-> 导入后缀白名单按版本生效，选择文件夹时先按后缀过滤（不支持的格式不进入清单，仅汇总提示一次）：Lite `.pdf`；Standard 增加 `.ofd/.xml/.jpg/.jpeg/.png/.webp`（`.ofd` 仅用于提示另存 PDF，字段识别为 Ultra 专属）；Pro/Ultra 再增加 `.heic`。无 OCR 版本（Standard/Pro）的图片仅按原图转 PDF 拼版并标注「图片·未校验」；Ultra 加载本地 OCR 资源包后进一步识别图片与扫描件内容，再参与疑似非发票判定。每次点击「选择文件夹」都会先在页内说明浏览器随后弹出的 Upload N files 确认（文件只在本机处理）；清单底部自动汇总已识别金额的合计；批量识别时显示当前文件与「第 x / N 个」进度，完成后保留「识别完成」与用时；点击清单中任意图片/PDF 行可在遮罩弹层内直接预览，Esc 或关闭按钮退出。
+> 导入后缀白名单按版本生效，选择文件夹时先按后缀过滤（不支持的格式不进入清单，仅汇总提示一次）：Lite `.pdf`；Standard 增加 `.ofd/.xml/.jpg/.jpeg/.png/.webp`（`.ofd` 仅用于提示另存 PDF，字段识别为 Ultra 专属）；Pro/Ultra 再增加 `.heic`。无 OCR 版本（Standard/Pro）的图片仅按原图转 PDF 拼版并标注「图片·未校验」；Ultra 加载本地 OCR 资源包后进一步识别图片与扫描件内容，再参与疑似非发票判定。每次点击「选择文件夹」都会先在页内说明浏览器随后弹出的 Upload N files 确认（文件只在本机处理）；清单底部自动汇总已识别金额的合计；批量识别时显示当前文件与「第 x / N 个」进度，完成后保留「识别完成」与用时；点击清单中任意图片/PDF 行可在遮罩弹层内直接预览，Esc 或关闭按钮退出。所有版本单文件上限统一为 20MB（仅作内存安全阈值，涵盖扫描件 / 手机照片），版本差异体现在单批份数（20 / 100 / 300 / 500）与功能。
 
 > 实际体积：Lite ≈ 0.63MB，Standard ≈ 0.68MB，Pro ≈ 0.68MB，Ultra 主 HTML ≈ 0.77MB + `wcf-ocr-pack-v1.0.2026.1224.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
 
