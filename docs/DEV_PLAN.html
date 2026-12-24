@@ -141,12 +141,12 @@
 <tr><td><b>FR-04 隐私与安全</b></td><td><span class="pill p0">P0</span></td><td>CSP 白名单；隐私自检（外发=0，拦截 fetch/XHR/beacon/WS）；隐私矩阵；不写本地存储票据内容（Pro / Ultra 已合并指纹仅存不可逆哈希，可一键清除）；内存释放；SHA-256；三段式隐私文案</td><td>TC-FR04-01~06</td><td>S4/S5</td><td>M1</td></tr>
 <tr><td><b>FR-05 三档部署同一产物</b></td><td><span class="pill p0">P0</span></td><td>本地 file://、局域网静态服务器、互联网静态托管；同一份 HTML；零上传</td><td>TC-FR05-01~03</td><td>S4/S5</td><td>M1</td></tr>
 <tr><td><b>FR-06 信息提取与统计</b></td><td><span class="pill p1">P1</span></td><td>金额/号码/日期/销方提取；发票类型（增值税专用发票 / 普通发票）识别；火车票发票识别乘车人、车次、行程区间、票价；实时汇总；CSV/Excel（含发票类型列）</td><td>TC-FR06-01~04</td><td>S3/S5</td><td>M2</td></tr>
-<tr><td><b>FR-07 查重</b></td><td><span class="pill p1">P1</span></td><td>号码+金额指纹；重复标红；导入本地历史台账</td><td>TC-FR07-01~03</td><td>S3/S5</td><td>M2</td></tr>
+<tr><td><b>FR-07 查重</b></td><td><span class="pill p1">P1</span></td><td>号码+金额指纹；重复标红；导入本地历史台账；Standard 仅批内内存，Pro/Ultra 与已合并记录打通（跳过或标「已合并过」）；CSV/Excel 统一「查重」列</td><td>TC-FR07-01~03</td><td>S3/S5</td><td>M2</td></tr>
 <tr><td><b>FR-08 报销单</b></td><td><span class="pill p1">P1</span></td><td>费用/差旅两套模板；识别填充或手填；与发票合并打印；明细 Excel</td><td>TC-FR08-01~03</td><td>S5</td><td>M2</td></tr>
 <tr><td><b>FR-09 格式扩展</b></td><td><span class="pill p1">P1</span></td><td>数电票 XML 结构化解析；OFD（仅 Ultra <code>&lt;TextCode&gt;</code> 字段识别 + 图片型 OFD OCR 兜底；Standard/Pro 导入 OFD 提示另存官方 PDF）；JPG/PNG/WebP 转 PDF</td><td>TC-FR09-01~04</td><td>S3/S5</td><td>M3</td></tr>
 <tr><td><b>FR-10 一键复制副本</b></td><td><span class="pill p1">P1</span></td><td>生成副本；每次合规提示 + 二次确认；仅本地记录不上传</td><td>TC-FR10-01~02</td><td>S5/S7</td><td>M3</td></tr>
 <tr><td><b>FR-11 排序与重命名</b></td><td><span class="pill p1">P1</span></td><td>按日期/金额/文件名排序；按票号/日期/金额/销方批量重命名</td><td>TC-FR11-01~02</td><td>S3/S5</td><td>M2</td></tr>
-<tr><td><b>FR-12 财务四表 Excel</b></td><td><span class="pill p1">P1</span></td><td>明细台账（含发票类型列）+ 报销分类汇总 + 报税分类汇总 + 查重核查表</td><td>TC-FR12-01~02</td><td>S5</td><td>M2</td></tr>
+<tr><td><b>FR-12 财务四表 Excel</b></td><td><span class="pill p1">P1</span></td><td>明细台账（含发票类型、查重列）+ 报销分类汇总 + 报税分类汇总 + 查重核查表</td><td>TC-FR12-01~02</td><td>S5</td><td>M2</td></tr>
 <tr><td><b>P2 体验项</b>（无 FR 编号）</td><td><span class="pill p2">P2</span></td><td>HEIC 转 PDF；移动端/微信导入；抬头税号核验/跨月台账/验真；模板配置导入导出；English UI/无障碍；进阶选项</td><td>TC-P2-01~03</td><td>S5/S7</td><td>M4</td></tr>
 </table>
 <h3>3.2 非功能需求 → 用例 → 阶段 → 里程碑</h3>

@@ -47,6 +47,10 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
       ok(`${ed} actions disabled when empty`, emptyDisabled);
 
       if (ed === 'standard') {
+        // 方案 A：Standard 仅保留批内内存查重，不内联已合并记录（无跳过选项、无 MergedLog）
+        ok('standard dedup in-memory only', await page.evaluate(() =>
+          !document.getElementById('skipMerged') && !document.getElementById('btn-clear-merged')
+          && typeof WCF.MergedLog === 'undefined' && !!WCF.Dedup && !!WCF.Dedup.fingerprint));
         // 首次点「选择文件夹」先在页内说明浏览器随后弹出的 Upload N files 安全确认
         await page.click('#btn-pick-folder');
         await page.waitForTimeout(120);
@@ -325,6 +329,34 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           && /invoice-1\.pdf/.test(skipErr), skipErr);
         const skipStatus = await page.locator('#status').textContent();
         ok('pro skip status mentions skipped', /已跳过 1 张已合并发票/.test(skipStatus), skipStatus);
+        // 取消勾选「跳过已合并过的发票」：不跳过但保留并在列表标「已合并过」
+        await page.uncheck('#skipMerged');
+        await page.click('#btn-clear');
+        await page.setInputFiles('#file-input', path.join(ROOT, 'test/fixtures/invoice-1.pdf'));
+        await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        const keepCount = (await page.locator('#file-count').textContent()).trim();
+        const keepRow = await page.evaluate(() => {
+          const row = document.querySelector('#file-list .file-row');
+          return row ? { text: row.textContent, title: row.title, mergedPill: !!row.querySelector('.pill.merged') } : null;
+        });
+        ok('pro uncheck skip keeps merged invoice with tag',
+          keepCount === '1' && keepRow && keepRow.mergedPill && /已合并过/.test(keepRow.text)
+          && /历史记录/.test(keepRow.title) && /已合并打印过/.test(keepRow.title),
+          keepCount + ' | ' + JSON.stringify(keepRow));
+        ok('pro uncheck skip no skipped notice',
+          !/已跳过/.test(await page.locator('#status').textContent()));
+        // CSV 与 Excel 查重口径一致：含「查重」列
+        const csvEl = await page.evaluate(() => {
+          const orig = WCF.CSV.download;
+          let out = '';
+          WCF.CSV.download = function (r, f) { out = WCF.CSV.build(r, f); };
+          document.getElementById('btn-csv').click();
+          WCF.CSV.download = orig;
+          return out;
+        });
+        ok('pro csv includes duplicate check column', /查重/.test(csvEl) && /,正常\s*$/m.test(csvEl), csvEl.slice(0, 160));
+        await page.check('#skipMerged');
+        await page.click('#btn-clear');
         await page.click('#btn-clear-merged');
         ok('pro clear merged resets count', (await page.locator('#merged-count').textContent()).trim() === '0');
         await page.click('#btn-clear');

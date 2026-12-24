@@ -129,7 +129,7 @@ HTML
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
-                  p1/extract.js p1/dedup.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js p1/reimburse.js
+                  p1/extract.js p1/dedup.js p1/mergedlog.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js p1/reimburse.js
                   core/app.js)],
         libs => ['pdf-lib'],
         size_limit => 10 * 1024 * 1024,
@@ -177,7 +177,7 @@ HTML
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
-                  p1/extract.js p1/dedup.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js p1/reimburse.js p1/ofd.js p1/ocr.js
+                  p1/extract.js p1/dedup.js p1/mergedlog.js p1/csv.js p1/excel.js p1/sortrename.js p1/formats.js p1/reimburse.js p1/ofd.js p1/ocr.js
                   core/app.js)],
         libs => ['pdf-lib', 'tesseract'],
         size_limit => 2 * 1024 * 1024,

@@ -150,11 +150,20 @@ for ed in EDITS:
        ('id="skipMerged"' in s) == want_skip
        and ('id="btn-clear-merged"' in s) == want_skip
        and ('id="merged-count"' in s) == want_skip)
-    # CSV / Excel 发票类型列：所有带识别导出的档位（Standard/Pro/Ultra）
+    # 方案 A：MergedLog 独立模块仅 Pro / Ultra 内联；Standard 仅批内查重（纯内存）
+    ok(ed + ' merged log module ' + ('present' if want_skip else 'absent'),
+       ('==== p1/mergedlog.js ====' in s) == want_skip
+       and ('wcf.merged.v1' in s) == want_skip)
+    ok(ed + ' dedup module ' + ('present' if want_filter else 'absent'),
+       ('==== p1/dedup.js ====' in s) == want_filter)
+    # CSV / Excel 发票类型列与查重口径统一：所有带识别导出的档位（Standard/Pro/Ultra）
     if want_filter:
         ok(ed + ' csv/excel invoice type column',
            'invoiceTypeLabel' in app and "'发票类型'" in app and 'function invoiceTypeOf(' in app
            and '增值税专用发票' in app and '增值税普通发票' in app)
+        ok(ed + ' csv duplicate check column',
+           "'乘车人', '查重'" in app and 'flags && flags[i] && flags[i].duplicate' in app
+           and 'WCF.CSV.download' in app)
     # 隐私矩阵说明已合并指纹仅存不可逆哈希
     ok(ed + ' privacy matrix merged fingerprint row',
        '已合并发票跳过（Pro / Ultra · 可选）' in s and '仅本机保存不可逆指纹' in s)

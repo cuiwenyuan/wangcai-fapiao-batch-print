@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, '..');
 const MODULES = [
   'src/core/util.js', 'src/core/layout.js', 'src/core/crop.js', 'src/core/pdfbox.js',
   'src/core/importer.js',
-  'src/p1/extract.js', 'src/p1/dedup.js', 'src/p1/sortrename.js',
+  'src/p1/extract.js', 'src/p1/dedup.js', 'src/p1/mergedlog.js', 'src/p1/sortrename.js',
   'src/p1/formats.js', 'src/p1/csv.js', 'src/p1/excel.js',
   'src/p1/ofd.js', 'src/p1/ocr.js'
 ];
@@ -498,6 +498,15 @@ const ccat = WCF.CSV.build([
 ok('csv fuel category', /加油发票/.test(ccat));
 ok('csv telecom category', /通讯费发票/.test(ccat));
 ok('csv shopping category', /办公采购发票/.test(ccat));
+const cDupRecs = [{ number: 'N1', amount: 10 }, { number: 'N1', amount: 10 }, { number: 'N2', amount: 20 }];
+const cDup = WCF.CSV.build(cDupRecs, WCF.Dedup.markDuplicates(cDupRecs));
+const cDupLines = cDup.split('\n'), cDupHead = cDupLines[0].split(',');
+ok('csv duplicate check column header', cDupHead.indexOf('查重') >= 0, cDupLines[0]);
+ok('csv duplicate rows flagged like excel', cDupLines[1].split(',')[cDupHead.indexOf('查重')] === '正常'
+  && cDupLines[2].split(',')[cDupHead.indexOf('查重')] === '重复'
+  && cDupLines[3].split(',')[cDupHead.indexOf('查重')] === '正常', cDupLines.slice(1).join(' | '));
+ok('csv duplicate column falls back normal without flags', WCF.CSV.build([{ amount: 1 }]).split('\n')[1].split(',')[14] === '正常');
+ok('dedup module has no merged log', WCF.Dedup && WCF.Dedup.fingerprint && !WCF.Dedup.add && !WCF.Dedup.has);
 
 // ---------- Importer 版本限制（单文件按档 1/3/5/10MB / 单批份数按档注入） ----------
 WCF.LIMITS = { maxFileBytes: 1 * 1024 * 1024, maxFileMB: 1, maxFiles: 20 };

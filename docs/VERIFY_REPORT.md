@@ -7,22 +7,22 @@
 
 | 验证项 | 方法 | 结果 | 对应阶段/需求 |
 | --- | --- | --- | --- |
-| 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **221/221 通过** | S3 · FR-02/06/07/11/12 |
+| 核心逻辑单元测试 | Node.js 执行 `test/run_unit.js`（真实 JS 模块） | **225/225 通过** | S3 · FR-02/06/07/11/12 |
 | 拼版引擎集成测试 | Node.js + 真实 pdf-lib，生成 4/6 页 PDF 并拼版 | **41/41 通过** | S4 · FR-02/03/10 |
 | 隐私层拦截测试 | 同集成测试，验证 fetch 被拦截且外发计数递增 | 通过 | S4/S5 · FR-04 |
-| 构建产物门禁 | Python `test/verify_build.py` | **168/168 通过** | S4/S7 · NFR 隐私/体积/兼容 |
-| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Pro 已合并发票自动跳过与一键清除、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、每次点击选择文件夹均弹 Upload 确认说明、清单底部合计金额汇总与清空隐藏、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载、报销单生成后预览自动滚动到视口 | **87/87 通过** | S4/S7 · Ultra OCR/隐私/交互 |
+| 构建产物门禁 | Python `test/verify_build.py` | **179/179 通过** | S4/S7 · NFR 隐私/体积/兼容 |
+| 浏览器端 E2E | `test/run_e2e.js` 用本地 playwright-core 驱动系统 Edge，覆盖四档页面、导入、拼版、自检、Standard 仅批内内存查重（无 `WCF.MergedLog` / `#skipMerged`）、Pro 已合并发票自动跳过、取消勾选时保留并标「已合并过」、CSV 含「查重」列、一键清除、Ultra 资源包上传、图片/扫描 PDF OCR、OCR 非发票（仅信用代码/含「发票」字样界面截图/空文本）自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤、每次点击选择文件夹均弹 Upload 确认说明、清单底部合计金额汇总与清空隐藏、长文件名单行缩略与悬停全名、长文件列表高度与醒目滚动条、点击行图片/PDF 弹层预览、报销单结果条与仅报销单下载、报销单生成后预览自动滚动到视口 | **91/91 通过** | S4/S7 · Ultra OCR/隐私/交互 |
 | 四版本构建 | Perl `build.pl` 生成 lite/standard/pro/ultra + OCR 资源包 + SHA-256 + 体积门禁 | 全部 OK | S4 |
 | UTF-8 编码正确性 | 构建门禁检查关键中文无双重编码 | **每版本通过**（正确 UTF-8 出现 5 次，双重编码 0 次） | S4/S7 |
 
-### 1.1 单元测试覆盖点（221 项）
+### 1.1 单元测试覆盖点（225 项）
 - 布局：单元格数量、A4/A5 尺寸、4 合 1 默认 0.90 缩放、非 4 联 0.95 缩放、边界不越界、横竖版、等比缩放居中。
 - 自动裁边 / 动态填充：内容框等比填满单元格的受限制方向且不溢出、相对整页缩放明显放大、居中对齐、整页退化路径、`worthCropping` 阈值判断。
 - 三种填充方式 `fitMode`：cover 系数大于 contain 且不溢出、shrink 系数不大于 contain 且永不放大、小内容框 contain 会放大、默认 contain。
 - pdf-lib 内容流解析（`PdfBox`）：tokenize 数字、文本定位点、矢量矩形两点、bbox 归一化。
 - 字段解析：金额/号码/日期/销方/购买方；火车票发票识别（乘车人、车次、行程、票价→金额）。
 - 销方/购买方识别修复与双字段导出（16 项）：标签集中（值顺序购买方在前、销售方在后，含滴滴真实版式与旧 grouped 回归）、角色表头相邻（`购买方信息 销售方信息 名称：…` 不再跨角色误匹配）、分块标签（`购买方信息 名称：… 销售方信息 名称：…`）、内联标签双向顺序不吞对方名称/项目名；XML 销售方与购买方各自映射；Excel 明细台账同时输出销方与购买方列且金额仍为数值列；CSV 表头与数据行同时输出销方与购买方。
-- 查重：指纹稳定性、首张不判重、重复票定位。
+- 查重：指纹稳定性、首张不判重、重复票定位；`dedup.js` 只含纯指纹与批内查重（不含 MergedLog）；`WCF.MergedLog` 独立模块 `mergedlog.js` 仅 Pro/Ultra 内联；CSV「查重」列与 Excel 明细口径一致（重复/正常），无 flags 时默认正常。
 - 排序重命名、Excel 四表（明细/报销分类汇总/报税分类汇总/查重表）、CSV BOM 与表头、预计 A4 张数估算（9页2合1→5 / 4合1→3 / 一式两份翻倍 / 空列表→0）。
 - 发票类型判定：滴滴打车数电普票（旅客运输服务/出租车/交通运输服务）不判为火车票、标记 `isRide`；「车次」文本判为火车票；打车金额提取（价税合计 20.70）；Excel 分类交通-铁路/交通-打车/其他与明细类型；CSV 类别列。
 - 版本限制：单文件按档 1/3/5/10MB 边界校验（Lite 1MB、Pro 5MB：恰好等于上限放行、+1 字节拒绝并提示对应 MB）；单批份数按档注入校验（Lite 20 / Standard 100 / Pro 300 / Ultra 500），测试内以假 DOM 走 `attach` 完整链路验证单批超限截断（已有 1 份 + 上限 2 → 4 份只收 1）与提示文案；非法扩展名拒绝。
@@ -42,20 +42,20 @@
 - 隐私层：`fetch` 被替换并 reject，外发计数从 0→1、拦截日志正确记录。
 - 四产物均含 CSP、应用代码标记、内联 pdf-lib。
 
-### 1.3 构建门禁覆盖点（168 项）
-每版本 38~39 项（Lite 38，Standard/Pro/Ultra 39）：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、产物文件名含当日版本号后缀（`wangcai-fapiao-batch-print-<版本>-<VER>.html`，VER 取自 `build.pl` 的 `$VER` 且匹配 `v1.0.yyyy.mmdd`）、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（单文件按档 1/3/5/10MB、单批份数按档，核对 `maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案；Standard/Pro 的格式提示明确 OFD 需另存 PDF，Ultra 注明本地 OCR）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?` 及中文翻译「上传 N 个文件到此网站？」、`modal-emph` 加粗强调选择发票文件夹、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）、Ultra 步骤 1 标题外置（`#step-ocr` 为框外 `<h3 class="step">`，绿色 `.ocr-prep` 框内仅保留加载按钮/状态/提示，不再有 `ocr-prep-head`）、「生成预览与打印」上方功能区分割线（`<div class="step-sep">` + `.step-sep{` 样式）、报销单合并包报销单置首且预览自动滚动校正（`[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`、`scrollToPreviewBox` 与 `behavior: 'auto'`）、不带版本号固定最新版产物存在且与带版本号产物逐字节一致（`wangcai-fapiao-batch-print-<版本>.html` 与 `wangcai-fapiao-batch-print-<版本>-<VER>.html`）、已合并发票跳过选项与清除按钮仅 Pro/Ultra（Lite/Standard 无）且隐私矩阵含已合并指纹说明（每档 1 项）、CSV/Excel 发票类型列与识别逻辑（Standard/Pro/Ultra 1 项）；另加 1 项版本号动态日期检查（`build.pl` 必须用 `strftime('%Y.%m%d', localtime)` 按构建当天日期生成 `$VER`，禁止写死日期覆盖老版本）；另加 8 项 OCR 资源包检查（文件名带当日版本号后缀 `wcf-ocr-pack-<VER>.wcfpack`、magic、version、必需条目、gzip 标志、长度一致、体积上限等）；另加 4 项落地页版本检查（`build.pl` 发版时自动把 `docs/landing/index*.html` 版本号替换为 `$VER`，且三份已发布落地页版本号均等于当日构建版本）。
+### 1.3 构建门禁覆盖点（179 项）
+每版本 40~43 项（Lite 40，Standard 42，Pro 42，Ultra 43），另共享 2 项动态版本/落地页同步 + 3 项落地页版本同步 + 7 项 OCR 包校验：含方案 A 分档断言（`p1/mergedlog.js` 模块与 `wcf.merged.v1` 仅 Pro/Ultra 内联，`p1/dedup.js` 仅 Standard/Pro/Ultra 内联，CSV「查重」列与 flags 透传）以及原有各项：UTF-8 文本完好且无双重编码、无模板占位符残留（含 `__WCF_ACCEPT_HINT__`、`<!--__WCF_FILTER_CONTROL__-->`）、CSP `connect-src 'none'`、无外部资源 URL（仅页脚官方介绍页 `https://wangcai-fapiao-batch-print.cuiwenyuan.cn` 的普通超链接白名单放行）、页脚官方链接存在且 `target="_blank"`、应用代码段无 `fetch(`/`new XMLHttpRequest`/`new WebSocket` 主动调用、体积达标、SHA-256、产物文件名含当日版本号后缀（`wangcai-fapiao-batch-print-<版本>-<VER>.html`，VER 取自 `build.pl` 的 `$VER` 且匹配 `v1.0.yyyy.mmdd`）、关键 UI 元素（含 `#btn-clean-suspect`）、自动排除选项分档正确（Standard/Pro/Ultra 含 `#autoFilter`，Lite 无识别能力故不含）、报销单结果条控件分档正确（Standard/Pro/Ultra 含 `#btn-reimburse-only`、`#reimburse-result` 与结果条 4 个操作按钮，Lite 无财务交付面板故不含）、pdf-lib 内联、页顶兼容性提示（`#compat-warning` 纯 ES5 探测脚本）、版本限制按档注入（单文件按档 1/3/5/10MB、单批份数按档，核对 `maxFileBytes`/`maxFileMB`/`maxFiles` 与界面提示文案）、导入后缀白名单与导入区格式提示按档匹配（Lite `.pdf`；Standard 增 `.ofd/.xml/.jpg/.jpeg/.png/.webp`；Pro/Ultra 再增 `.heic`，并核对 `__WCF_ALLOWED_EXTS__`、`accept` 属性与 `dz-sub` 文案；Standard/Pro 的格式提示明确 OFD 需另存 PDF，Ultra 注明本地 OCR）、文件列表最大高度与醒目滚动条样式（`min(80vh,800px)`、`scrollbar-color`、`::-webkit-scrollbar`）、长文件名缩略与悬停全名 tooltip（`.file-row .file-name` 的 `text-overflow:ellipsis` 与 `row.title` 首行 `文件名：`）、单文件点击预览弹层（`#lightbox` / `#lightbox-img` / `#lightbox-frame` / `#lightbox-close`、`previewFile` 与 `new Blob([f.bytes]`）、选择文件夹前 Upload 确认说明弹层（`#folder-guide`、`Upload N files to this site?` 及中文翻译「上传 N 个文件到此网站？」、`modal-emph` 加粗强调选择发票文件夹、`#folder-guide-continue/cancel`，每次点击均弹出、无跳过标记 `folderGuideSeen`）、清单底部合计金额（`#file-total`、`合计金额 <b>¥` 与 `.file-total b{` 样式）、批量识别进度条（`#extract-progress`、`#extract-progress-fill`、`#extract-progress-name`、`progressDone`、`.extract-progress-bar` 与「正在识别（本地 OCR 较慢，请稍候）」文案）、Ultra 步骤 1 标题外置（`#step-ocr` 为框外 `<h3 class="step">`，绿色 `.ocr-prep` 框内仅保留加载按钮/状态/提示，不再有 `ocr-prep-head`）、「生成预览与打印」上方功能区分割线（`<div class="step-sep">` + `.step-sep{` 样式）、报销单合并包报销单置首且预览自动滚动校正（`[{ bytes: sheet.bytes, name: sheet.templateName }].concat(docs)`、`scrollToPreviewBox` 与 `behavior: 'auto'`）、不带版本号固定最新版产物存在且与带版本号产物逐字节一致（`wangcai-fapiao-batch-print-<版本>.html` 与 `wangcai-fapiao-batch-print-<版本>-<VER>.html`）、已合并发票跳过选项与清除按钮仅 Pro/Ultra（Lite/Standard 无）且隐私矩阵含已合并指纹说明（每档 1 项）、CSV/Excel 发票类型列与识别逻辑（Standard/Pro/Ultra 1 项）；另加 1 项版本号动态日期检查（`build.pl` 必须用 `strftime('%Y.%m%d', localtime)` 按构建当天日期生成 `$VER`，禁止写死日期覆盖老版本）；另加 8 项 OCR 资源包检查（文件名带当日版本号后缀 `wcf-ocr-pack-<VER>.wcfpack`、magic、version、必需条目、gzip 标志、长度一致、体积上限等）；另加 4 项落地页版本检查（`build.pl` 发版时自动把 `docs/landing/index*.html` 版本号替换为 `$VER`，且三份已发布落地页版本号均等于当日构建版本）。
 
 ## 2. 构建产物
 
 | 版本 | 体积 | 门禁上限 | SHA-256（前 16 位） |
 | --- | --- | --- | --- |
-| Lite | 661,664 B | 2,097,152 B | `34bca80b26f5ce9a` |
-| Standard | 720,652 B | 5,242,880 B | `d0bb1394184e75e1` |
-| Pro | 721,075 B | 10,485,760 B | `1fb1d8b819d75975` |
-| Ultra | 821,797 B | 2,097,152 B | `99b7660c7599bb15` |
+| Lite | 662,474 B | 2,097,152 B | `777e914751a0feb0` |
+| Standard | 719,361 B | 5,242,880 B | `d2433fdf83525443` |
+| Pro | 722,378 B | 10,485,760 B | `1c116cfe8792037b` |
+| Ultra | 823,100 B | 2,097,152 B | `3abdc426bdf51fe9` |
 | Ultra OCR 资源包 | 7,115,215 B | 52,428,800 B | `8e68d4bfde5e40ad` |
 
-> 本轮（2026-12-24）按 `v1.0.2026.1224` 重建，四档各 2 份 HTML（带版本号后缀 + 固定无后缀最新版，逐字节一致）与资源包均通过体积门禁、SHA-256 与隐私门禁；昨日 `v1.0.2026.1223` 归档产物已找回并保留（Lite `df4f8938d8c6ebef`、Standard `40c5797466e5bc81`、Pro `4a89bcd4b27b624a`、Ultra `4f06684ba6985147`）。Ultra 主 HTML 约 0.78MiB，连同资源包约 7.57MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。同日修订 OFD 口径与产品文案、调整单文件上限（最终按档 1/3/5/10MB）后再次以 `v1.0.2026.1224` 重建，上表为最新产物哈希。
+> 本轮（2026-12-24）按 `v1.0.2026.1224` 重建，四档各 2 份 HTML（带版本号后缀 + 固定无后缀最新版，逐字节一致）与资源包均通过体积门禁、SHA-256 与隐私门禁；昨日 `v1.0.2026.1223` 归档产物已找回并保留（Lite `df4f8938d8c6ebef`、Standard `40c5797466e5bc81`、Pro `4a89bcd4b27b624a`、Ultra `4f06684ba6985147`）。Ultra 主 HTML 约 0.78MiB，连同资源包约 7.57MiB。资源包 v2 对 JS/Worker 条目 gzip 压缩，gzip 头固定 mtime，重复构建哈希一致。同日修订 OFD 口径与产品文案、调整单文件上限（最终按档 1/3/5/10MB）后再次以 `v1.0.2026.1224` 重建，并按方案 A 打通查重与已合并跳过（`mergedlog.js` 仅 Pro/Ultra 内联、CSV 增加「查重」列、未跳过时列表标「已合并过」）后重建，上表为最新产物哈希。
 
 > 注：页面 VI 已按微信小程序 / WeUI 官方视觉语言调整（微信绿 `#07C160`、灰底 `#EDEDED`、系统字体栈、圆角卡片、细分割线），样式位于 `src/ui/style.css`，四档均已重新构建。
 
@@ -217,6 +217,7 @@
 | **单文件上限统一 20MB 过大，调整为分档 1/3/5/10MB**（用户反馈） | 上一轮将四档单文件上限统一为 20MB 后，用户认为 20MB 对票据场景仍偏大，要求改为按档位 1/3/5/10MB，恢复单文件分层并避免过松的安全阈值 | ① `build.pl` 四档 `limits.mb` 改为 Lite 1、Standard 3、Pro 5、Ultra 10（单批份数保持 20/100/300/500），注释同步；`src/core/util.js` 未注入兜底恢复为 10MB/500（Ultra 档上限）。② `test/verify_build.py` `EDITION_LIMITS` 改为 `(1,20)/(3,100)/(5,300)/(10,500)` 并逐档核对 `maxFileMB` 与界面提示；`test/run_unit.js` 边界用例恢复为 Lite 1MB 与 Pro 5MB（恰好等于上限放行、+1 字节拒绝并提示）。③ landing 三份 HTML 对比表恢复「单个文件上限」1/3/5/10MB 行，导语说明改为「单文件上限按档位 1 / 3 / 5 / 10 MB，单批份数 20 / 100 / 300 / 500 份」；价格卡片与截图说明恢复 `单文件 ≤ XMB · 单批 ≤N 份`；用最新产物重新截图并 base64 内嵌（Pro 截图显示单个 ≤5MB · 单批 ≤300 个）。④ `docs/PRD.md/html`、`docs/DEV_PLAN.md/html`、`README.md`、`docs/VERIFY_REPORT.md` 同步 1/3/5/10MB 口径。⑤ 四档重建（`v1.0.2026.1224`），门禁 153/153、单测 194/194、集成 41/41、E2E 77/77 全通过；新哈希 Lite `0ae9befbf9efe4a0`、Standard `15ddafcfffccfebf`、Pro `89a9d615eaf67683`、Ultra `2ca590d83ce015c2`、OCR 包 `8e68d4bfde5e40ad`。 |
 | **发版时同步更新 landing 三页版本号**（用户要求：注意 landing page 上也有版本号信息） | 三份 landing（`docs/landing/index.html`、`index-b.html`、`index-c.html`）顶部 badge 与页脚共 6 处仍为 `v1.0.2026.1223`，与当日构建 `v1.0.2026.1224` 不一致；此前发版只更新构建产物与 README/PRD，容易漏改落地页 | `build.pl` 在写完成产物后自动扫描 `docs/landing/index*.html`，把 `v1.0.yyyy.mmdd` 版本号统一替换为当日 `$VER` 并打印同步条数；`test/verify_build.py` 新增 4 项检查（`build.pl` 含落地页同步逻辑 + 三页版本号均等于当日 `VER`，门禁 153→168 含其他本轮新增）；三份 landing 版本号已同步为 `v1.0.2026.1224`；`README.md`、`docs/PRD.md/html` 记录该发版规则。 |
 | **CSV / Excel 区分增值税专用发票与普通发票；Pro+ 已合并发票自动跳过**（用户反馈与需求） | ① 用户反馈导出 CSV/Excel 时无法区分专票与普票：原 `extract.js` 无票种识别，`csv.js` 13 列与 `excel.js` 明细台账 11 列均无「发票类型」列；② 用户提出已合并过的发票下次选文件夹时希望自动跳过、不重复合并打印，且仅 Pro 及以上版本提供。设计约束：产品隐私口径为票据内容不落盘，因此跳过记录只能保存不可逆指纹，且需可一键清除并明确告知 | ① `extract.js` 新增 `invoiceType()` / `invoiceTypeLabel()`：按票面标题与票种字段识别「增值税专用发票 / 增值税普通发票」，铁路电子客票、航空运输电子客票行程单单独标注，同时出现两种字样时取更早出现的标题，文件名 `专票/普票` 仅作空值兜底；`formats.js` XML 同步识别并写入 `invoiceType`；`csv.js` 与 `excel.js` 明细台账在「购买方」后新增「发票类型」列（Excel 金额数值列索引 5→6）；列表行悬停 title 增加发票类型。② `dedup.js` 新增 `WCF.MergedLog`：本机 `localStorage` 键 `wcf.merged.v1` 只保存不可逆哈希（有票号+金额按 `number|amount` 指纹双哈希，无票号如图片按文件名+大小哈希兜底，最多 5000 条），不保存发票号码/金额明文与票面内容；`app.js` 在拼版成功（预览/下载/打印/报销单合并）后记录本批合并指纹，导入时在识别完成后跳过已合并发票并在提示区列出被跳过文件，Pro/Ultra 导入区提供默认勾选的「跳过已合并过的发票」与「清除已合并记录（N）」按钮（Lite/Standard 不渲染）；`shell.html` 隐私自检面板补充说明与隐私矩阵行，`style.css` 增加选项行样式；`build.pl` 按 `features.pro` 注入控件并更新 Standard/Pro/Ultra 面板提示。③ 单测 194→221（专票/普票 PDF/XML/文件名/空格/备注优先及 XML 票种专票/普票简写、CSV/Excel 发票类型列与金额数值列、已合并指纹哈希存储/命中/去重/清除/图片兜底且不含明文）；门禁 153→168；E2E 77→87（Pro 合并后计数 1、localStorage 仅哈希、票据落盘计数保持 0、再次导入跳过并提示、清除后可重新导入）。④ landing 三份同步对比表「已合并发票自动跳过（仅存不可逆指纹）」行、Pro 卡片、功能卡片与隐私 FAQ；`README.md`、`docs/PRD.md/html`、`docs/DEV_PLAN.md/html` 同步。⑤ landing 三份 HTML 同步对比表「已合并发票自动跳过（仅存不可逆指纹）」行、Pro 卡片、功能卡片与隐私 FAQ，并用最新产物重新截取并 base64 内嵌主界面 / Pro / Ultra 截图（Pro 图可见新增的跳过选项与清除按钮）；`README.md`、`docs/PRD.md/html`、`docs/DEV_PLAN.md/html` 同步。⑥ 重建 `v1.0.2026.1224` 新哈希见 §2。 |
+| **查重与已合并跳过打通（方案 A：Lite 不动，Standard 仅批内内存查重，Pro/Ultra 完整打通）**（用户选定方案 A） | 用户提问「重复发票查重，是不是也是这个逻辑？」「如果把这两者打通，对于 Lite 版和 Standard 版是否有影响？评估下分版本怎么搞」后选定方案 A：Lite 不参与；Standard 保留批内查重仅内存、不带持久化；Pro/Ultra 打通并新增「已合并过」标记；CSV/Excel 查重口径统一 | ① 把 `MergedLog` 从 `src/p1/dedup.js` 拆出为独立模块 `src/p1/mergedlog.js`（与查重共用 `WCF.Dedup.fingerprint` 同一指纹口径；`wcf.merged.v1` 不可逆哈希，最多 5000 条，可一键清除）；`build.pl` 仅 Pro/Ultra 的 `js` 数组在 `dedup.js` 后内联 `mergedlog.js`，Standard 不再携带 MergedLog（仅批内内存查重），Lite 无识别/查重代码。② `src/core/app.js`：导入时先批内查重（Standard+）再按历史已合并检查（Pro+）——勾选「跳过已合并过的发票」自动移除并提示；取消勾选时保留文件并在导入快照上标 `f.mergedBefore`，列表行显示「已合并过」标签（`.pill.merged`，`style.css` 新增样式）且悬停 title 增加「历史记录：本机已合并打印过」；拼版/报销单合并成功后写入指纹；一键清除记录时同步清掉列表上的「已合并过」标记。③ CSV 查重口径与 Excel 统一：`csv.js` 新增「查重」列（重复/正常），`download(records, flags, name)` 透传 `files.map(f => f.flag)`（`btn-csv` 同步传 flags）。④ 单测 221→225（`MODULES` 加 `mergedlog.js`；CSV 查重列表头与 正常/重复 行值、无 flags 默认正常、`dedup.js` 不含 MergedLog）；门禁 168→179（每档新增 `p1/mergedlog.js`/`wcf.merged.v1` 仅 Pro/Ultra、`p1/dedup.js` 分档、CSV 查重列断言）；E2E 87→91（Standard 无 `WCF.MergedLog`/跳过控件仅内存查重；Pro 取消勾选跳过后保留并显示「已合并过」标签与 title、无跳过提示、CSV 输出含「查重」列）。⑤ 四档重建 `v1.0.2026.1224`：Lite `777e914751a0feb0`（662,474 B）、Standard `d2433fdf83525443`（719,361 B）、Pro `1c116cfe8792037b`（722,378 B）、Ultra `3abdc426bdf51fe9`（823,100 B）、OCR 包 `8e68d4bfde5e40ad`（7,115,215 B）；`README.md`、`docs/PRD.md/html`、`docs/DEV_PLAN.md/html` 同步查重分档与查重列口径。 |
 
 > 关于用户截图中的孤立 "didi" 文字：经文本提取确认，它来自用户提供的滴滴发票 PDF 原件本身（票面 x=12.8/y=420.8、Times-Roman、黑色、无隐藏属性），非程序生成；发票其余内容均在 y>0.54，它在票面左侧边距、字号 12，整页显示时不显眼，裁边放大后变明显。用户选择保留原样，程序忠实呈现原件、不增删票面内容。
 
@@ -224,7 +225,7 @@
 
 | 验证项 | 状态 | 说明 |
 | --- | --- | --- |
-| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，87/87 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、含「发票」字样界面截图 OCR 自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤与非 OCR 图片保留、长文件名缩略与悬停全名、长文件列表高度与醒目滚动条、清单底部合计金额与清空隐藏、点击图片/PDF 行弹层预览与 Esc 关闭、每次点击选择文件夹均弹 Upload 说明弹层、报销单结果条与仅报销单下载、报销单生成后预览自动滚动到视口、Pro 合并后记录不可逆指纹并再次导入自动跳过/一键清除；外发计数全程保持 0。 |
+| 浏览器端 E2E（playwright 驱动 Edge）脚本 `test/run_e2e.js` | **已执行，91/91 通过** | 在本机系统 Edge 上以本地 playwright-core 驱动 `file://` 单文件页面，覆盖四档页面加载、导入、拼版、自检、Ultra 资源包上传、图片 OCR、扫描 PDF OCR、含「发票」字样界面截图 OCR 自动排除、批量 OCR 实时进度与完成用时、疑似非发票标记、一键批量移除、导入后自动排除、文件夹后缀过滤与非 OCR 图片保留、长文件名缩略与悬停全名、长文件列表高度与醒目滚动条、清单底部合计金额与清空隐藏、点击图片/PDF 行弹层预览与 Esc 关闭、每次点击选择文件夹均弹 Upload 说明弹层、报销单结果条与仅报销单下载、报销单生成后预览自动滚动到视口、Standard 仅批内内存查重（无 `WCF.MergedLog` / 跳过控件）、Pro 合并后记录不可逆指纹并再次导入自动跳过、取消勾选跳过时保留并标「已合并过」、CSV 含「查重」列、一键清除；外发计数全程保持 0。 |
 | 真实 100/300 张拼版性能测试 | **未执行** | 需在真实浏览器中运行 W1~W16 S5 阶段计时；性能基准机与测试集已在 DEV_PLAN §5 定义。本次仅用 100 条 UI 行验证了布局稳定性，未测拼版耗时。 |
 | 「所有发票都能识别」的全量验证 | **未执行/不适用** | 不联网验真；Ultra 已具备本地 OCR/OFD 字段识别，但仍需代表性样本集才能承诺覆盖。当前能力边界是「可提取文本层的 PDF + 常见数电票 XML + Ultra 的本地 OCR/OFD 字段识别」 |
 | Ultra 真实资源包上传与 OCR 初始化 E2E | **已执行，通过** | IDE 内置浏览器仍禁止 `file://` 且 CDP 禁止 `DOM.setFileInputFiles`；改为本地安装 playwright-core 并驱动系统 Edge，已真实上传 7.12MB `.wcfpack`，图片与扫描 PDF 均 OCR 输出 `INVOICE 123.45`，列表出现 OCR 标记，无 OCR 错误、无外发。 |
@@ -246,8 +247,8 @@
 
 ```bash
 perl build.pl                                                       # 构建
-py -3 test/verify_build.py                                          # 门禁校验（153 项）
-.build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（194 项）
+py -3 test/verify_build.py                                          # 门禁校验（179 项）
+.build/node/node-v22.14.0-win-x64/node.exe test/run_unit.js        # 单元测试（225 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_integration.js # 集成测试（41 项）
 .build/node/node-v22.14.0-win-x64/node.exe test/run_e2e.js          # 浏览器 E2E（系统 Edge，需本地 playwright-core）
 ```

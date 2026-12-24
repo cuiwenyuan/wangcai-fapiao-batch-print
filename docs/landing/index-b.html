@@ -274,8 +274,8 @@ footer .sep{margin:0 10px;color:#d5d8de}
       <div class="feat"><h3>三种填充方式</h3><p>适应（留白）/ 放大（顶格不切边）/ 缩小（只缩不放），均不裁切票面内容。</p></div>
       <div class="feat"><h3>灵活拼版</h3><p>2 / 3 / 4 / 6 / 10 合 1 与自定义行列，A4/A5 横竖版，裁剪线与页码编号可选。</p></div>
       <div class="feat"><h3>发票类型识别</h3><p>火车票、滴滴等打车发票自动打标；自动识别增值税专用发票 / 普通发票并在 CSV / Excel 中按「发票类型」区分，金额 / 号码 / 日期自动提取。</p></div>
-      <div class="feat"><h3>重复发票查重</h3><p>按号码+金额指纹自动标记重复票，防止同一张发票报销两次。</p></div>
-      <div class="feat"><h3>财务交付</h3><p>导出 CSV 明细与财务四表 Excel（明细台账 / 报销分类汇总 / 报税分类汇总 / 查重核查），CSV 与 Excel 明细均含「发票类型」（专票 / 普票）；按项目名称自动区分报税与报销口径，报销单可与发票合并打印。</p></div>
+      <div class="feat"><h3>重复发票查重</h3><p>按号码+金额指纹自动标记重复票，防止同一张发票报销两次；Pro / Ultra 进一步与已合并记录打通，自动跳过或标「已合并过」。</p></div>
+      <div class="feat"><h3>财务交付</h3><p>导出 CSV 明细与财务四表 Excel（明细台账 / 报销分类汇总 / 报税分类汇总 / 查重核查），CSV 与 Excel 明细均含「发票类型」（专票 / 普票）与「查重」（重复 / 正常）列；按项目名称自动区分报税与报销口径，报销单可与发票合并打印。</p></div>
       <div class="feat"><h3>隐私安全</h3><p>CSP 锁死所有外发通道，运行时包装 fetch/XHR/WS 并实时计数，票据内容不落盘；Pro / Ultra 的已合并记录仅存不可逆指纹，可一键清除。</p></div>
     </div>
   </div>
@@ -311,7 +311,7 @@ footer .sep{margin:0 10px;color:#d5d8de}
           <tr><td>一式两份 / 多份拼版</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
           <tr><td>费用 / 差旅报销单合并打印</td><td><span class="no">—</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
           <tr><td>HEIC 图片支持</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
-          <tr><td>已合并发票自动跳过（仅存不可逆指纹）</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
+          <tr><td>已合并发票自动跳过（未跳过时标「已合并过」· 仅存不可逆指纹）</td><td><span class="no">—</span></td><td><span class="no">—</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
           <tr><td>单文件 HTML · 免安装 · 零外发</td><td><span class="yes">✓</span></td><td><span class="yes">✓</span></td><td class="pro-col"><span class="yes">✓</span></td></tr>
         </tbody>
       </table>
@@ -362,7 +362,7 @@ footer .sep{margin:0 10px;color:#d5d8de}
           <li>含 Standard 全部能力</li>
           <li>一式两份 / 多份拼版</li>
           <li>HEIC 图片支持</li>
-          <li>已合并发票自动跳过（仅存不可逆指纹）</li>
+          <li>已合并发票自动跳过（未跳过时标「已合并过」· 仅存不可逆指纹）</li>
           <li>企业商用授权 ¥299</li>
         </ul>
         <!-- 已接入爱发电商品 -->

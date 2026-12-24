@@ -206,6 +206,7 @@
           .concat(assessUnknown ? ['识别状态：未确认（未检测到足够发票特征）'] : [])
           .concat(['点击可预览原文件']).join('\n');
       }
+      if (f.mergedBefore) row.title += '\n历史记录：本机已合并打印过（取消勾选「跳过已合并过的发票」时保留并提示）';
       var pills = '';
       if (f.record && f.record.isTrain) pills += '<span class="pill train">火车票</span>';
       else if (f.record && f.record.isRide) pills += '<span class="pill ride">打车</span>';
@@ -217,6 +218,7 @@
           && cat && cat !== '交通-铁路' && cat !== '交通-打车')
         pills += '<span class="pill cat">' + WCF.escapeHtml(cat) + '</span>';
       if (f.flag && f.flag.duplicate) pills += '<span class="pill dup">重复</span>';
+      if (f.mergedBefore) pills += '<span class="pill merged" title="本机历史记录：这张发票之前已合并打印过">已合并过</span>';
       if (f.suspect) pills += '<span class="pill suspect">疑似非发票</span>';
       var amt = f.record && f.record.amount != null ? ' · ¥' + f.record.amount.toFixed(2) : '';
       row.innerHTML = '<span class="file-main"><span class="file-name">' + WCF.escapeHtml(f.name) + '</span>' + pills + '</span>' +
@@ -335,6 +337,10 @@
     var stats = await extractFiles(added, e);
     if (e !== epoch) return;
     var skippedMerged = skipMergedFiles(added);
+    /* Pro/Ultra：未跳过的已合并发票保留在清单中并标记「已合并过」，导入时按历史指纹快照判定 */
+    added.forEach(function (f) {
+      f.mergedBefore = !!(WCF.FEATURES && WCF.FEATURES.pro && WCF.MergedLog && WCF.MergedLog.has(f.record, f.name, f.size));
+    });
     var autoFiltered = assessBatch(added);
     recomputeDuplicates();
     renderList();
@@ -799,7 +805,8 @@
     if (!WCF.FEATURES.extract) return;
     $('btn-csv') && $('btn-csv').addEventListener('click', function () {
       if (!files.length) { setStatus('请先导入发票文件', true); return; }
-      WCF.CSV.download(files.map(function (f) { return f.record; }));
+      WCF.CSV.download(files.map(function (f) { return f.record; }),
+        files.map(function (f) { return f.flag; }));
       updateStep('step-finance', true);
     });
     $('btn-excel') && $('btn-excel').addEventListener('click', function () {
@@ -1011,7 +1018,9 @@
     $('btn-clear-merged') && $('btn-clear-merged').addEventListener('click', function () {
       if (!WCF.MergedLog) return;
       WCF.MergedLog.clear();
+      files.forEach(function (f) { f.mergedBefore = false; });
       updateMergedCount();
+      renderList();
       setStatus('已清除本机保存的已合并发票记录');
     });
     bindPreset();

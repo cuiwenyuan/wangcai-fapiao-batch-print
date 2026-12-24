@@ -122,6 +122,7 @@ h4{font-size:14px;margin:16px 0 6px;color:var(--brand);font-weight:600}
 .file-row .row-del:hover{background:var(--red-soft);color:var(--red)}
 .pill{font-size:11px;padding:2px 7px;border-radius:999px;margin-left:6px;font-weight:500}
 .pill.dup{background:var(--red);color:#fff}
+.pill.merged{background:#fff6e5;color:#9a6412;border:1px solid #f0d9a8}
 .pill.train{background:#eef3fb;color:var(--link)}
 .pill.ride{background:#e8f7ef;color:var(--brand)}
 .pill.cat{background:#f3efff;color:#6b4ea8}
