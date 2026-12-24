@@ -292,6 +292,47 @@ function ok(n, c, d) { if (c) { pass++; console.log('PASS ' + n); } else { fail+
           && listMetrics.scrollH > listMetrics.clientH, JSON.stringify(listMetrics));
         ok('pro file list scrollbar highlighted',
           /rgb\(7,\s*193,\s*96\)|#07c160/i.test(listMetrics.scrollbarColor), listMetrics.scrollbarColor);
+
+        // Pro：已合并过的发票下次导入自动跳过；仅本机保存不可逆指纹，可一键清除
+        ok('pro skip merged option present', await page.locator('#skipMerged').isChecked());
+        ok('pro merged count initially 0', (await page.locator('#merged-count').textContent()).trim() === '0');
+        await page.setInputFiles('#file-input', path.join(ROOT, 'test/fixtures/invoice-1.pdf'));
+        await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        await page.click('#btn-preview');
+        await page.waitForFunction(() => /拼版完成/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        ok('pro merge records merged invoice', (await page.locator('#merged-count').textContent()).trim() === '1');
+        const storedKeys = await page.evaluate(() => ({
+          raw: localStorage.getItem('wcf.merged.v1') || '',
+          writes: document.getElementById('wcf-storage-writes').textContent.trim()
+        }));
+        ok('pro merged store is hashed only',
+          /^\["(?:f|s):[0-9a-f]{16}"\]$/.test(storedKeys.raw)
+          && storedKeys.raw.indexOf('invoice-1.pdf') < 0 && storedKeys.raw.indexOf('12345671') < 0,
+          storedKeys.raw);
+        ok('pro invoice content writes stay 0', storedKeys.writes === '0', storedKeys.writes);
+        await page.click('#btn-clear');
+        await page.setInputFiles('#file-input', [
+          path.join(ROOT, 'test/fixtures/invoice-1.pdf'),
+          path.join(ROOT, 'test/fixtures/invoice-2.pdf')
+        ]);
+        await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        const skipCount = (await page.locator('#file-count').textContent()).trim();
+        const skipErr = await page.locator('#error-list').textContent();
+        const skipList = await page.locator('#file-list').textContent();
+        ok('pro re-import skips merged invoice', skipCount === '1' && !/invoice-1\.pdf/.test(skipList)
+          && /invoice-2\.pdf/.test(skipList), skipCount + ' | ' + skipList);
+        ok('pro skip reports skipped count & name', /已跳过 1 张之前合并打印过的发票/.test(skipErr)
+          && /invoice-1\.pdf/.test(skipErr), skipErr);
+        const skipStatus = await page.locator('#status').textContent();
+        ok('pro skip status mentions skipped', /已跳过 1 张已合并发票/.test(skipStatus), skipStatus);
+        await page.click('#btn-clear-merged');
+        ok('pro clear merged resets count', (await page.locator('#merged-count').textContent()).trim() === '0');
+        await page.click('#btn-clear');
+        await page.setInputFiles('#file-input', path.join(ROOT, 'test/fixtures/invoice-1.pdf'));
+        await page.waitForFunction(() => /文件已就绪/.test(document.getElementById('status').textContent), null, { timeout: 10000 });
+        ok('pro after clear merged re-import allowed',
+          (await page.locator('#file-count').textContent()).trim() === '1'
+          && !/已跳过/.test(await page.locator('#status').textContent()));
       }
 
       if (ed === 'lite') {

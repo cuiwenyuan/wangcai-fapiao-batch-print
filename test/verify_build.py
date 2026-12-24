@@ -51,6 +51,16 @@ ok('build version dynamic date',
    "strftime('%Y.%m%d', localtime)" in bp_src
    and re.search(r"my \$VER\s*=\s*'v1\.0\.'\s*\.\s*strftime", bp_src) is not None,
    'build.pl $VER must derive from current build date')
+# 发版时同步 landing 三页版本号（badge / 页脚），避免 landing 停留在旧版本
+ok('build syncs landing versions',
+   'docs/landing/index.html docs/landing/index-b.html docs/landing/index-c.html' in bp_src
+   and 'v1\\.0\\.\\d{4}\\.\\d{4}' in bp_src,
+   'build.pl must rewrite landing version refs to $VER')
+for lp in ['docs/landing/index.html', 'docs/landing/index-b.html', 'docs/landing/index-c.html']:
+    lp_s = read(lp)
+    vers = re.findall(r'v1\.0\.\d{4}\.\d{4}', lp_s)
+    ok('landing version synced ' + lp.split('/')[-1],
+       len(vers) >= 2 and all(v == VER for v in vers), '%s expected %s' % (sorted(set(vers)), VER))
 
 for ed in EDITS:
     path = 'dist/wangcai-fapiao-batch-print-%s-%s.html' % (ed, VER)
@@ -120,8 +130,8 @@ for ed in EDITS:
     # 5. 体积门禁
     ok(ed + ' size gate', len(b) <= LIMITS[ed], '%d > %d' % (len(b), LIMITS[ed]))
     if ed == 'ultra':
-        # pdf.js 已移入 OCR 包按需注入，主 HTML 不应再背负 320KB 固定体积
-        ok('ultra pdf.js not inlined', len(b) < 800 * 1024, '%d >= %d' % (len(b), 800 * 1024))
+        # pdf.js 已移入 OCR 包按需注入，主 HTML 不应再背负 320KB 固定体积（新功能增量后阈值 850KB）
+        ok('ultra pdf.js not inlined', len(b) < 850 * 1024, '%d >= %d' % (len(b), 850 * 1024))
 
     # 6. SHA-256 记录
     sha = hashlib.sha256(b).hexdigest()
@@ -134,6 +144,20 @@ for ed in EDITS:
     want_filter = ed != 'lite'
     ok(ed + ' auto-filter option ' + ('present' if want_filter else 'absent'),
        ('id="autoFilter"' in s) == want_filter)
+    # 已合并发票跳过 + 清除已合并记录：仅 Pro / Ultra 提供
+    want_skip = ed in ('pro', 'ultra')
+    ok(ed + ' skip merged option ' + ('present' if want_skip else 'absent'),
+       ('id="skipMerged"' in s) == want_skip
+       and ('id="btn-clear-merged"' in s) == want_skip
+       and ('id="merged-count"' in s) == want_skip)
+    # CSV / Excel 发票类型列：所有带识别导出的档位（Standard/Pro/Ultra）
+    if want_filter:
+        ok(ed + ' csv/excel invoice type column',
+           'invoiceTypeLabel' in app and "'发票类型'" in app and 'function invoiceTypeOf(' in app
+           and '增值税专用发票' in app and '增值税普通发票' in app)
+    # 隐私矩阵说明已合并指纹仅存不可逆哈希
+    ok(ed + ' privacy matrix merged fingerprint row',
+       '已合并发票跳过（Pro / Ultra · 可选）' in s and '仅本机保存不可逆指纹' in s)
     # 财务交付（报销单）：Standard/Pro/Ultra 含就地下载结果条与「仅下载报销单 PDF」，Lite 不含
     finance_ids = ['btn-reimburse', 'btn-reimburse-only', 'reimburse-result',
                    'btn-reimburse-download', 'btn-reimburse-only-download',

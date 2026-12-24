@@ -34,11 +34,16 @@
     return WCF.Extract && WCF.Extract.categoryLabel ? WCF.Extract.categoryLabel(r) :
       (r.isTrain ? '铁路电子客票' : (r.isRide ? '打车发票' : '增值税数电票'));
   }
+  function invoiceTypeOf(r) {
+    return WCF.Extract && WCF.Extract.invoiceTypeLabel ? WCF.Extract.invoiceTypeLabel(r) :
+      (r.invoiceType || (r.isTrain ? '铁路电子客票' : (r.isFlight ? '航空运输电子客票行程单' : '未识别')));
+  }
 
   /** 生成四表工作簿 XML 字符串 */
   function buildWorkbook(records, flags) {
     var detail = records.map(function (r, i) {
       return [i + 1, r.date || '', r.number || '', r.seller || '', r.buyer || '',
+        invoiceTypeOf(r),
         r.amount == null ? '' : r.amount,
         r.item || '', r.taxCategory || '', categoryOf(r), typeOf(r),
         flags && flags[i] && flags[i].duplicate ? '重复' : '正常'];
@@ -71,8 +76,8 @@
       '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
       'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
       '<Worksheet ss:Name="明细台账"><Table>' +
-      '<Row>' + ['序号', '开票日期', '发票号码', '销方', '购买方', '金额', '项目名称', '税收分类（报税口径）', '报销类别', '类别', '查重'].map(function (h) { return cell(h, false); }).join('') + '</Row>' +
-      detail.map(function (r) { return '<Row>' + r.map(function (v, i) { return cell(v, i === 5); }).join('') + '</Row>'; }).join('') +
+      '<Row>' + ['序号', '开票日期', '发票号码', '销方', '购买方', '发票类型', '金额', '项目名称', '税收分类（报税口径）', '报销类别', '类别', '查重'].map(function (h) { return cell(h, false); }).join('') + '</Row>' +
+      detail.map(function (r) { return '<Row>' + r.map(function (v, i) { return cell(v, i === 6); }).join('') + '</Row>'; }).join('') +
       '</Table></Worksheet>' +
       sheet('报销分类汇总', ['报销类别', '金额合计', '票数'], cats, [1, 2]) +
       sheet('报税分类汇总', ['税收分类（报税口径）', '金额合计', '票数'], taxCats, [1, 2]) +

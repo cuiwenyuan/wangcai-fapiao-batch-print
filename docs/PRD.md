@@ -194,7 +194,7 @@
 - CSP：`default-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:`。
 - 内置「**隐私自检**」面板：实时显示外发请求计数（应为 0），拦截并高亮任何 `fetch` / `XMLHttpRequest` / `sendBeacon` / `WebSocket` 调用。
 - **隐私矩阵**：像 PDF24 那样列出各功能「是否联网/是否落盘」，让用户一目了然。
-- 不写 `localStorage` / `IndexedDB` / Cookie 保存票据内容；偏好设置如确需保存，只存纯配置项并提供「一键清除」。
+- 不写 `localStorage` / `IndexedDB` / Cookie 保存票据内容；偏好设置如确需保存，只存纯配置项并提供「一键清除」。Pro / Ultra 的「跳过已合并过的发票」仅在本机 `localStorage`（`wcf.merged.v1`）保存不可逆指纹（不含票面内容），可一键清除；不计入「票据落盘写入」。
 - 页面关闭 / 点击「清空」后，内存中的文件引用释放。
 - 发布包附 SHA-256 校验值，用户可验证单文件未被篡改。
 - 隐私说明页用「加载 / 处理 / 保存」三段式写清边界（借鉴 BonPDF 口径）。
@@ -208,13 +208,13 @@
 
 ### 5.2 P1 · 应该有
 
-- **FR-06 信息提取与统计**：从 PDF 文本层提取金额、发票号码、日期、销方；火车票发票（铁路电子客票发票）额外识别乘车人、车次、行程区间、票价等字段；实时汇总；导出 CSV / Excel。
+- **FR-06 信息提取与统计**：从 PDF 文本层提取金额、发票号码、日期、销方；识别发票类型（增值税专用发票 / 普通发票，铁路电子客票、航空行程单单独标注）；火车票发票（铁路电子客票发票）额外识别乘车人、车次、行程区间、票价等字段；实时汇总；导出 CSV / Excel（含「发票类型」列）。
 - **FR-07 查重**：按发票号码 + 金额指纹比对，重复票标红并提示；跨批次可导入历史台账（仅本地文件）。
 - **FR-08 报销单**：内置费用/差旅模板，可识别填充或手填；报销单与发票合并为一份可打印 PDF；导出明细 Excel。
 - **FR-09 格式扩展**：**数电票 XML** 结构化解析（Standard/Pro/Ultra）；**OFD** 字段识别（`<TextCode>`）与图片型 OFD 的本地 OCR 兜底仅 Ultra 支持，Standard/Pro 导入 OFD 时提示从税务系统另存 PDF 打印件后再拼版；JPG/PNG/WebP 照片转 PDF（Standard/Pro/Ultra），HEIC 由 Pro/Ultra 支持。
 - **FR-10 一键复制副本**：为同票多份场景生成副本（合规边界见 §10 D，需加合规提示 + 二次确认）。
 - **FR-11 排序与重命名**：按开票日期 / 金额 / 文件名排序；按发票字段（票号、日期、金额、销方）批量重命名导出文件。
-- **FR-12 财务四表 Excel**：明细台账 + 报销分类汇总 + 报税分类汇总 + 查重核查表。
+- **FR-12 财务四表 Excel**：明细台账（含「发票类型」列）+ 报销分类汇总 + 报税分类汇总 + 查重核查表。
 
 ### 5.3 P2 · 可以有
 
@@ -233,7 +233,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **Lite 轻量版** | A-方案C（无文本提取） | 1MB / 20 | **< 2MB** | PDF 导入、**2/3/4/6/10 合 1 + 自定义行列**、裁剪线/编号、打印/下载、CSP + 隐私自检；**不做识别/统计** | 只需拼版打印、追求极致轻量与内网分发 |
 | **Standard 标准版** | A-方案B + B-方案A（XML + 图片） | 3MB / 100 | **< 5MB** | Lite 全部 + **信息提取与查重**（金额/票号/汇总）+ 数电票 XML + JPG/PNG/WebP + 报销单/Excel/财务四表 | 绝大多数财务、代账、报销场景 |
-| **Pro 完整版** | A-方案A + C-方案A（HEIC）+ 财务交付增强 | 5MB / 300 | **< 10MB** | Standard 全部 + 完整识别 + HEIC + 一式两份（不解析 OFD，导入时提示另存官方 PDF） | 事务所、企业财务共享中心、复杂格式场景 |
+| **Pro 完整版** | A-方案A + C-方案A（HEIC）+ 财务交付增强 | 5MB / 300 | **< 10MB** | Standard 全部 + 完整识别 + HEIC + 一式两份 + 已合并发票自动跳过（仅存不可逆指纹）（不解析 OFD，导入时提示另存官方 PDF） | 事务所、企业财务共享中心、复杂格式场景 |
 | **Ultra OCR版** | B-方案C（OFD 字段）+ G（本地 OCR） | 10MB / 500 | 主 HTML **< 2MB** + 本地 `.wcfpack` | Pro 全部能力 + **OFD `<TextCode>` 字段识别** + 图片/扫描 PDF/图片型 OFD 本地 OCR；不联网、不写缓存 | 扫描件、图片型 OFD、无文本层 PDF 需要本地识别的场景 |
 
 - 版本差异通过**构建期 feature flag** 控制：Lite `{}` → Standard `{extract, formats}` → Pro `{extract, formats, pro}` → Ultra `{extract, formats, pro, ofd, ocr}`；不维护四份分叉代码。
@@ -356,7 +356,7 @@
 | **产品英文名（GitHub 仓库）** | **`wangcai-fapiao-batch-print`** | 已建库；副标题可用 *Local-first batch printing for Chinese digital invoices incl. railway e-tickets (A4, privacy-first, single-file HTML)* |
 | **GitHub 仓库名（URL）** | **`wangcai-fapiao-batch-print`** | `https://github.com/cuiwenyuan/wangcai-fapiao-batch-print`；已核实当前为 404，**未被占用** |
 | **GitHub Pages** | `https://cuiwenyuan.github.io/wangcai-fapiao-batch-print/` | 静态托管零外发演示站，与 §8 互联网档一致 |
-| **单文件产物名** | `wangcai-fapiao-batch-print-<版本>-v1.0.<年>.<月日>.html` 与 `wangcai-fapiao-batch-print-<版本>.html`（`-lite` / `-standard` / `-pro` / `-ultra`；当前 `v1.0.2026.1224`，如 `wangcai-fapiao-batch-print-lite-v1.0.2026.1224.html` 与固定最新版 `wangcai-fapiao-batch-print-lite.html`） | 与四档子版本一一对应；每次发版每档同时发布 2 份 HTML：带当日版本号后缀的归档版与不带版本号后缀的固定最新版（内容一致）；版本号由构建脚本按当天日期动态生成，每天新版本不覆盖历史版本；Ultra 另配本地 `wcf-ocr-pack-v1.0.<年>.<月日>.wcfpack`（当前 `wcf-ocr-pack-v1.0.2026.1224.wcfpack`，同样追加当日版本号后缀） |
+| **单文件产物名** | `wangcai-fapiao-batch-print-<版本>-v1.0.<年>.<月日>.html` 与 `wangcai-fapiao-batch-print-<版本>.html`（`-lite` / `-standard` / `-pro` / `-ultra`；当前 `v1.0.2026.1224`，如 `wangcai-fapiao-batch-print-lite-v1.0.2026.1224.html` 与固定最新版 `wangcai-fapiao-batch-print-lite.html`） | 与四档子版本一一对应；每次发版每档同时发布 2 份 HTML：带当日版本号后缀的归档版与不带版本号后缀的固定最新版（内容一致）；版本号由构建脚本按当天日期动态生成，每天新版本不覆盖历史版本；Ultra 另配本地 `wcf-ocr-pack-v1.0.<年>.<月日>.wcfpack`（当前 `wcf-ocr-pack-v1.0.2026.1224.wcfpack`，同样追加当日版本号后缀）；发版时 `build.pl` 自动同步 `docs/landing/` 三份落地页 badge/页脚版本号，构建门禁校验三页版本号与当日版本一致 |
 
 > 创建仓库前建议再次在 GitHub 搜索确认占用情况。仓库描述建议写：*单文件 HTML 的隐私可验证中国数电发票（含火车票发票）批量合并打印工具 · 本地/局域网/互联网三档部署 · MIT*。
 

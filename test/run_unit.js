@@ -328,6 +328,31 @@ const xrTax = WCF.Formats.xmlToRecord(xmlSample + '<项目名称>*生产生活�
 ok('xml item extracted', xrTax.item === '餐饮费', xrTax.item);
 ok('xml tax code extracted', xrTax.taxCode === '30704', xrTax.taxCode);
 ok('xml tax category from item', xrTax.taxCategory === '销售服务-生产生活服务-餐饮住宿服务', xrTax.taxCategory);
+// 票种（专票/普票）：PDF 文本、XML 与文件名兜底
+const invTypeSpecial = WCF.Extract.parseText('电子发票（增值税专用发票） 发票号码 12345678 价税合计 ¥100.00 项目名称 *生产生活服务*技术服务费');
+ok('invoice type special pdf', invTypeSpecial.invoiceType === '增值税专用发票', invTypeSpecial.invoiceType);
+const invTypeGeneral = WCF.Extract.parseText('电子发票（普通发票） 发票号码 12345678 价税合计 ¥100.00');
+ok('invoice type general pdf', invTypeGeneral.invoiceType === '增值税普通发票', invTypeGeneral.invoiceType);
+const invTypeOldGeneral = WCF.Extract.parseText('增值税电子普通发票 发票号码 12345678 价税合计 ¥100.00');
+ok('invoice type old general pdf', invTypeOldGeneral.invoiceType === '增值税普通发票', invTypeOldGeneral.invoiceType);
+const invTypeTrain = WCF.Extract.parseText('电子发票（铁路电子客票） 发票号码 12345678 价税合计 ¥100.00 车次 G101');
+ok('invoice type train', invTypeTrain.invoiceType === '铁路电子客票', invTypeTrain.invoiceType);
+const invTypeSpaced = WCF.Extract.parseText('电 子 发 票 （ 增 值 税 专 用 发 票 ） 发 票 号 码 12345678 价 税 合 计 ¥100.00');
+ok('invoice type spaced cjk', invTypeSpaced.invoiceType === '增值税专用发票', invTypeSpaced.invoiceType);
+const invTypeRemark = WCF.Extract.parseText('电子发票（普通发票） 发票号码 12345678 价税合计 ¥100.00 备注 对应增值税专用发票入账');
+ok('invoice type prefers earliest title', invTypeRemark.invoiceType === '增值税普通发票', invTypeRemark.invoiceType);
+const invTypeHint = WCF.Extract.applyFilenameHints({}, '某公司_专票_2026.pdf');
+ok('invoice type filename hint special', invTypeHint.invoiceType === '增值税专用发票', invTypeHint.invoiceType);
+const xrSpecial = WCF.Formats.xmlToRecord('<Invoice><发票类型>增值税专用发票</发票类型><发票号码>12345678</发票号码><价税合计>100.00</价税合计></Invoice>');
+ok('invoice type xml special', xrSpecial.invoiceType === '增值税专用发票', xrSpecial.invoiceType);
+const xrGeneral = WCF.Formats.xmlToRecord('<Invoice><发票类型>普通发票</发票类型><发票号码>12345678</发票号码><价税合计>100.00</价税合计></Invoice>');
+ok('invoice type xml general', xrGeneral.invoiceType === '增值税普通发票', xrGeneral.invoiceType);
+const xrShort = WCF.Formats.xmlToRecord('<Invoice><票种>专票</票种><发票号码>12345678</发票号码><价税合计>100.00</价税合计></Invoice>');
+ok('invoice type xml short special', xrShort.invoiceType === '增值税专用发票', xrShort.invoiceType);
+const xrShortG = WCF.Formats.xmlToRecord('<Invoice><票种>普票</票种><发票号码>12345678</发票号码><价税合计>100.00</价税合计></Invoice>');
+ok('invoice type xml short general', xrShortG.invoiceType === '增值税普通发票', xrShortG.invoiceType);
+ok('invoice type xml flight sample', xr.invoiceType === '航空运输电子客票行程单', xr.invoiceType);
+ok('invoice type label fallback', WCF.Extract.invoiceTypeLabel({}) === '未识别');
 
 // ---------- 发票特征评估（提示不阻断） ----------
 function assessText(text, name) {
@@ -384,6 +409,30 @@ ok('dedup first normal', fl[0].duplicate === false);
 ok('dedup third dup', fl[2].duplicate === true && fl[2].firstIndex === 0, JSON.stringify(fl[2]));
 ok('fingerprint stable', WCF.Dedup.fingerprint({ number: 'A1', amount: 10 }) === 'A1|10.00');
 
+// ---------- 已合并指纹（Pro / Ultra）：localStorage 只存不可逆哈希，不含明文票号/金额 ----------
+const memStorage = {};
+sandbox.localStorage = {
+  getItem: function (k) { return Object.prototype.hasOwnProperty.call(memStorage, k) ? memStorage[k] : null; },
+  setItem: function (k, v) { memStorage[k] = String(v); },
+  removeItem: function (k) { delete memStorage[k]; }
+};
+ok('merged log key not invoice content namespace', WCF.MergedLog.key === 'wcf.merged.v1' && WCF.MergedLog.key.indexOf('wcf.invoice') !== 0);
+const mergedRec = { number: '26317000004296501437', amount: 88.5 };
+ok('merged add batch', WCF.MergedLog.add([{ record: mergedRec, name: 'a.pdf', size: 100 }]) === true);
+ok('merged count 1', WCF.MergedLog.count() === 1, String(WCF.MergedLog.count()));
+ok('merged has same record', WCF.MergedLog.has(mergedRec, 'renamed.pdf', 999) === true);
+ok('merged not has other record', WCF.MergedLog.has({ number: '26317000004296501438', amount: 88.5 }, 'b.pdf', 100) === false);
+const storedMerged = memStorage[WCF.MergedLog.key] || '';
+ok('merged stores hash only', storedMerged.length > 0 && storedMerged.indexOf('26317000004296501437') < 0
+  && storedMerged.indexOf('88.5') < 0 && /"f:[0-9a-f]{16}"/.test(storedMerged), storedMerged);
+ok('merged dedup repeated add no growth', WCF.MergedLog.add([{ record: mergedRec, name: 'a.pdf', size: 100 }]) === true && WCF.MergedLog.count() === 1);
+ok('merged image fallback by file signature',
+  WCF.MergedLog.add([{ record: { imageOnly: true }, name: 'photo.png', size: 2048 }]) === true
+  && WCF.MergedLog.has({ imageOnly: true }, 'photo.png', 2048) === true
+  && WCF.MergedLog.has({ imageOnly: true }, 'other.png', 2048) === false);
+WCF.MergedLog.clear();
+ok('merged clear empties store', WCF.MergedLog.count() === 0 && WCF.MergedLog.has(mergedRec, 'a.pdf', 100) === false && memStorage[WCF.MergedLog.key] == null);
+
 // ---------- Sort / Rename ----------
 const s = WCF.SortRename.sort([{ date: '2026-03-01' }, { date: '2026-01-01' }], 'date');
 ok('sort by date', s[0].date === '2026-01-01');
@@ -395,10 +444,14 @@ const x = WCF.Excel.buildWorkbook([{ date: '2026-01-01', number: 'N1', amount: 1
 ok('excel 4 sheets', (x.match(/<Worksheet /g) || []).length === 4, '' + (x.match(/<Worksheet /g) || []).length);
 ok('excel sheet names', /明细台账/.test(x) && /报销分类汇总/.test(x) && /报税分类汇总/.test(x) && /查重核查表/.test(x));
 ok('excel dual columns', /项目名称/.test(x) && /税收分类（报税口径）/.test(x) && /报销类别/.test(x));
-const xRole = WCF.Excel.buildWorkbook([{ date: '2026-01-01', number: 'N1', seller: '销方甲公司', buyer: '购方乙公司', amount: 10 }], []);
-ok('excel detail seller & buyer headers', /<Data ss:Type="String">销方<\/Data><\/Cell><Cell><Data ss:Type="String">购买方<\/Data><\/Cell><Cell><Data ss:Type="String">金额<\/Data>/.test(xRole));
+const xRole = WCF.Excel.buildWorkbook([{ date: '2026-01-01', number: 'N1', seller: '销方甲公司', buyer: '购方乙公司', amount: 10, invoiceType: '增值税专用发票' }], []);
+ok('excel detail seller & buyer headers', /<Data ss:Type="String">销方<\/Data><\/Cell><Cell><Data ss:Type="String">购买方<\/Data><\/Cell><Cell><Data ss:Type="String">发票类型<\/Data><\/Cell><Cell><Data ss:Type="String">金额<\/Data>/.test(xRole));
 ok('excel detail seller & buyer values', /销方甲公司/.test(xRole) && /购方乙公司/.test(xRole));
-ok('excel amount numeric after buyer', /销方甲公司<\/Data><\/Cell><Cell><Data ss:Type="String">购方乙公司<\/Data><\/Cell><Cell><Data ss:Type="Number">10<\/Data>/.test(xRole));
+ok('excel invoice type column special', /购买方<\/Data><\/Cell><Cell><Data ss:Type="String">发票类型<\/Data><\/Cell><Cell><Data ss:Type="String">金额<\/Data>/.test(xRole)
+  && /购方乙公司<\/Data><\/Cell><Cell><Data ss:Type="String">增值税专用发票<\/Data>/.test(xRole));
+const xGeneralRow = WCF.Excel.buildWorkbook([{ buyer: '购方乙公司', amount: 10, invoiceType: '增值税普通发票' }], []);
+ok('excel invoice type column general', /购方乙公司<\/Data><\/Cell><Cell><Data ss:Type="String">增值税普通发票<\/Data>/.test(xGeneralRow));
+ok('excel amount numeric after invoice type', /销方甲公司<\/Data><\/Cell><Cell><Data ss:Type="String">购方乙公司<\/Data><\/Cell><Cell><Data ss:Type="String">增值税专用发票<\/Data><\/Cell><Cell><Data ss:Type="Number">10<\/Data>/.test(xRole));
 ok('excel escape &', /&amp;/.test(WCF.Excel.buildWorkbook([{ seller: 'A&B' }], [])));
 const xc = WCF.Excel.buildWorkbook([{ amount: 10, isRide: true }, { amount: 20, isTrain: true }, { amount: 30 }], []);
 ok('excel ride category 交通-打车', /交通-打车/.test(xc), '');
@@ -422,9 +475,17 @@ ok('csv dual taxonomy columns', /项目名称/.test(c) && /税收分类/.test(c)
 const cBoth = WCF.CSV.build([{ seller: '销方甲公司', buyer: '购方乙公司', amount: 10 }]);
 const cBothLines = cBoth.split('\n');
 const cBothHead = cBothLines[0].split(','), cBothRow = cBothLines[1].split(',');
-ok('csv seller & buyer headers', cBothHead.indexOf('销方') >= 0 && cBothHead.indexOf('购买方') >= 0, cBothLines[0]);
+ok('csv seller & buyer headers', cBothHead.indexOf('销方') >= 0 && cBothHead.indexOf('购买方') >= 0 && cBothHead.indexOf('发票类型') >= 0, cBothLines[0]);
 ok('csv row outputs seller & buyer', cBothRow[cBothHead.indexOf('销方')] === '销方甲公司' &&
   cBothRow[cBothHead.indexOf('购买方')] === '购方乙公司', cBothLines[1]);
+ok('csv invoice type fallback unknown', cBothRow[cBothHead.indexOf('发票类型')] === '未识别', cBothLines[1]);
+const cType = WCF.CSV.build([
+  { number: 'N1', amount: 10, invoiceType: '增值税专用发票' },
+  { number: 'N2', amount: 20, invoiceType: '增值税普通发票' }
+]);
+const cTypeLines = cType.split('\n'), cTypeHead = cTypeLines[0].split(',');
+ok('csv invoice type column special', cTypeLines[1].split(',')[cTypeHead.indexOf('发票类型')] === '增值税专用发票', cTypeLines[1]);
+ok('csv invoice type column general', cTypeLines[2].split(',')[cTypeHead.indexOf('发票类型')] === '增值税普通发票', cTypeLines[2]);
 ok('csv BOM', c.charCodeAt(0) === 0xFEFF);
 const cr = WCF.CSV.build([{ amount: 1, isRide: true }, { amount: 2, isTrain: true }, { amount: 3 }]);
 ok('csv ride category', /打车发票/.test(cr), '');

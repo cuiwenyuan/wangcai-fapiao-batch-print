@@ -88,7 +88,7 @@ my %EDITIONS = (
       <button type="button" id="btn-reimburse-view" class="mini-btn">查看预览</button>
     </span>
   </div>
-  <p class="hint">信息提取覆盖金额/号码/日期/销方、项目名称与双分类（报税按税收分类编码口径、报销按费用科目口径）；分类以票面项目名称为第一判据，销方名称仅作兜底。火车票发票额外识别乘车人、车次、行程、票价。扫描件无文本层者不做识别，可直接拼版。</p>
+  <p class="hint">信息提取覆盖金额/号码/日期/销方、发票类型（专票/普票）、项目名称与双分类（报税按税收分类编码口径、报销按费用科目口径）；分类以票面项目名称为第一判据，销方名称仅作兜底。火车票发票额外识别乘车人、车次、行程、票价。扫描件无文本层者不做识别，可直接拼版。</p>
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
@@ -125,7 +125,7 @@ HTML
       <button type="button" id="btn-reimburse-view" class="mini-btn">查看预览</button>
     </span>
   </div>
-  <p class="hint">Pro：一式两份、自动裁边、HEIC 扩展、报销单与发票合并打印；XML 可识别入账。OFD 字段识别仅 Ultra 支持，导入 OFD 请另存 PDF 后参与拼版。</p>
+  <p class="hint">Pro：一式两份、自动裁边、HEIC 扩展、报销单与发票合并打印、已合并发票自动跳过（仅存不可逆指纹）；XML 可识别入账。OFD 字段识别仅 Ultra 支持，导入 OFD 请另存 PDF 后参与拼版。</p>
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
@@ -173,7 +173,7 @@ HTML
       <button type="button" id="btn-reimburse-view" class="mini-btn">查看预览</button>
     </span>
   </div>
-  <p class="hint">Ultra 包含 Pro 全部财务能力：CSV、财务四表 Excel、排序（列表头）、报销单与发票合并打印。</p>
+  <p class="hint">Ultra 包含 Pro 全部财务能力：CSV、财务四表 Excel、排序（列表头）、报销单与发票合并打印、已合并发票自动跳过。</p>
 </div>
 HTML
         js => [qw(core/util.js core/layout.js core/privacy.js core/importer.js core/crop.js core/pdfbox.js core/pdftext.js core/contentbox.js core/pdfengine.js core/export.js
@@ -208,9 +208,15 @@ for my $ed (qw(lite standard pro ultra)) {
     my $sort_html = $e->{features}{extract}
         ? '<span class="sel-label">排序</span><select id="sort-key"><option value="date">按日期</option><option value="amount">按金额</option><option value="name">按文件名</option></select>'
         : '';
-    my $filter_html = $e->{features}{extract}
+    my $filter_opts = $e->{features}{extract}
         ? '<label class="import-opt" title="识别完成后自动移除未检测到发票特征的文件（疑似非发票），并在提示区列出被排除的文件名"><input type="checkbox" id="autoFilter"> 导入后自动排除疑似非发票</label>'
         : '';
+    if ($e->{features}{pro}) {
+        # 已合并发票跳过为 Pro 及以上能力：本机只保存不可逆指纹，可一键清除
+        $filter_opts .= '<label class="import-opt" title="生成拼版后在本机记录已合并发票的不可逆指纹；下次再导入同一批发票时自动跳过，不重复合并打印（不含票面内容，可一键清除）"><input type="checkbox" id="skipMerged" checked> 跳过已合并过的发票</label>'
+            . '<button type="button" id="btn-clear-merged" class="linkbtn merged-clear" title="清除本机保存的已合并发票指纹记录">清除已合并记录（<span id="merged-count">0</span>）</button>';
+    }
+    my $filter_html = $filter_opts ? '<div class="import-opts">' . $filter_opts . '</div>' : '';
     my $pre_html = $e->{pre_html} || '';
     $html =~ s{/\*__WCF_CSS__\*/}{$css};
     $html =~ s{/\*__WCF_JS__\*/}{$lib_js\n$app_js};
@@ -243,6 +249,17 @@ for my $ed (qw(lite standard pro ultra)) {
     push @lines, sprintf("%-22s %9d bytes  limit=%9d  %-4s  sha256=%s", "$ed-$VER", $sz, $e->{size_limit}, $ok, $sha);
     push @lines, sprintf("%-22s %9d bytes  limit=%9d  %-4s  sha256=%s", "$ed(latest)", -s "$ROOT/$latest", $e->{size_limit}, $ok, sha256_hex(slurp($latest)));
     push @lines, "";
+}
+# 发版时同步 landing page 上的版本号（badge / 页脚），避免 landing 停留在旧版本
+for my $lp (qw(docs/landing/index.html docs/landing/index-b.html docs/landing/index-c.html)) {
+    next unless -f "$ROOT/$lp";
+    my $s = slurp_lf($lp);
+    my $n = ($s =~ s/v1\.0\.\d{4}\.\d{4}/$VER/g);
+    if ($n) {
+        writef($lp, $s);
+        my $name = $lp; $name =~ s{.*/}{};
+        push @lines, sprintf("%-22s %d version refs -> %s", "landing/$name", $n, $VER);
+    }
 }
 my ($pack_sz, $pack_sha) = write_ocr_pack();
 push @lines, sprintf("%-22s %9d bytes  limit=%9d  %-4s  sha256=%s", 'ocr-pack', $pack_sz, 0, 'OK', $pack_sha);

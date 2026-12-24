@@ -211,20 +211,20 @@
 <div class="card"><h4>FR-04 隐私与安全（一等公民）</h4><ul>
 <li>CSP 锁死 <code>connect-src 'none'</code></li>
 <li>隐私自检面板：外发计数应为 0，拦截异常调用</li><li><b>隐私矩阵</b>（借鉴 PDF24）</li>
-<li>不写 localStorage/IndexedDB/Cookie 保存票据</li><li>SHA-256；三段式隐私文案</li></ul></div>
+<li>不写 localStorage/IndexedDB/Cookie 保存票据内容（Pro / Ultra 已合并指纹仅存不可逆哈希，可一键清除）</li><li>SHA-256；三段式隐私文案</li></ul></div>
 </div>
 <div class="card" style="margin-top:16px"><h4>FR-05 三档部署同一产物</h4>
 <p><b>本地档</b>：双击 HTML，<code>file://</code> 运行｜<b>局域网档</b>：静态服务器托管，票据仍在客户端处理｜<b>互联网档</b>：GitHub Pages 静态托管。三档使用<b>同一份 HTML</b>，不为环境改代码。</p></div>
 
 <h3><span class="pill p1">P1</span> 应该有</h3>
 <ul>
-<li><b>FR-06</b> 金额/号码/日期/销方提取；火车票发票识别乘车人、车次、行程、票价；汇总、CSV/Excel</li>
+<li><b>FR-06</b> 金额/号码/日期/销方提取；发票类型（增值税专用发票 / 普通发票）识别；火车票发票识别乘车人、车次、行程、票价；汇总、CSV/Excel（含发票类型列）</li>
 <li><b>FR-07</b> 查重（号码+金额指纹），重复标红，可导入本地台账</li>
 <li><b>FR-08</b> 报销单（费用/差旅模板），与发票合并打印，导出 Excel</li>
 <li><b>FR-09</b> 数电票 XML（结构化解析）；OFD 字段识别与图片型 OFD 本地 OCR 仅 Ultra，Standard/Pro 导入 OFD 提示另存官方 PDF；JPG/PNG/WebP</li>
 <li><b>FR-10</b> 一键复制副本（合规提示 + 二次确认）</li>
 <li><b>FR-11</b> 按开票日期/金额/文件名排序；按票号/日期/金额/销方批量重命名</li>
-<li><b>FR-12</b> 财务四表 Excel：明细台账 + 报销分类汇总 + 报税分类汇总 + 查重核查表</li>
+<li><b>FR-12</b> 财务四表 Excel：明细台账（含发票类型列）+ 报销分类汇总 + 报税分类汇总 + 查重核查表</li>
 </ul>
 <h3><span class="pill p2">P2</span> 可以有</h3>
 <p>移动端响应式与微信文件导入｜抬头/税号核验、跨月台账、验真辅助｜模板配置导入导出｜English UI 与无障碍。</p>
@@ -237,7 +237,7 @@
 <tr><th>子版本</th><th>单文件 / 单批上限</th><th>体积门禁</th><th>内置能力</th><th>适用</th></tr>
 <tr><td><b>Lite 轻量版</b></td><td>1MB / 20</td><td><b>&lt; 2MB</b></td><td>PDF 导入、2/3/4/6/10 合 1 + 自定义行列、裁剪线/编号、打印/下载、CSP+自检；<b>不做识别统计</b></td><td>只需拼版打印、内网分发</td></tr>
 <tr><td><b>Standard 标准版</b></td><td>3MB / 100</td><td><b>&lt; 5MB</b></td><td>Lite 全部 + 信息提取/查重 + 数电票 XML + 图片 + 报销单/Excel/财务四表</td><td>财务、代账、报销主流场景</td></tr>
-<tr><td><b>Pro 完整版</b></td><td>5MB / 300</td><td><b>&lt; 10MB</b></td><td>Standard 全部 + 完整识别 + HEIC + 一式两份（不解析 OFD，导入时提示另存官方 PDF）</td><td>事务所、财务共享中心、复杂格式</td></tr>
+<tr><td><b>Pro 完整版</b></td><td>5MB / 300</td><td><b>&lt; 10MB</b></td><td>Standard 全部 + 完整识别 + HEIC + 一式两份 + 已合并发票自动跳过（仅存不可逆指纹）（不解析 OFD，导入时提示另存官方 PDF）</td><td>事务所、财务共享中心、复杂格式</td></tr>
 <tr><td><b>Ultra OCR版</b></td><td>10MB / 500</td><td>主 HTML <b>&lt; 2MB</b> + 本地资源包</td><td>Pro 全部能力 + OFD <code>&lt;TextCode&gt;</code> 字段识别 + 图片/扫描 PDF/图片型 OFD 本地 OCR；不联网、不写缓存</td><td>扫描件、图片型 OFD、无文本层 PDF</td></tr>
 </table>
 <ul>

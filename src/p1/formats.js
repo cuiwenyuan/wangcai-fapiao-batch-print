@@ -40,6 +40,14 @@
         WCF.Extract.categoryFromText(raw + ' ' + (number || '')) : null);
     var taxCategory = WCF.Extract && WCF.Extract.classifyTax ?
       WCF.Extract.classifyTax(parsed, raw, { item: item || '', taxShorthand: taxShort || '' }) : '';
+    /* 与 extract.js 同口径：行业大类词不能作为打车/火车票的判据 */
+    var isTrain = /铁路电子客票|中国铁路|铁路旅客|火车票|车次/.test(raw);
+    var isRide = /滴滴|出租车|网约车|出行人|打车|代驾/.test(raw);
+    var isFlight = /航空运输电子客票行程单|电子行程单|航班|民航/.test(raw);
+    var invoiceType = WCF.Extract && WCF.Extract.invoiceType
+      ? WCF.Extract.invoiceType(raw, { isTrain: isTrain, isRide: isRide, isFlight: isFlight })
+      : (/增值税专用发票|专用发票/.test(raw) ? '增值税专用发票'
+        : (/普通发票/.test(raw) ? '增值税普通发票' : ''));
     return {
       number: number,
       code: pick(['发票代码', 'InvoiceCode', 'invoiceCode']),
@@ -52,6 +60,7 @@
       taxShorthand: parsed.shorthand || taxShort || '',
       taxCode: taxCode || '',
       taxCategory: taxCategory,
+      invoiceType: invoiceType,
       remark: pick(['备注', 'Remark']),
       drawer: pick(['开票人', 'Drawer']),
       passenger: pick(['旅客姓名', '乘车人', '旅客', 'Passenger']),
@@ -61,10 +70,9 @@
       fuelFee: asAmount(pick(['燃油附加费', 'FuelSurcharge'])),
       civilFund: asAmount(pick(['民航发展基金', 'CivilAviationFund'])),
       vin: pick(['车辆识别代号', '车架号码', 'VIN']),
-      /* 与 extract.js 同口径：行业大类词不能作为打车/火车票的判据 */
-      isTrain: /铁路电子客票|中国铁路|铁路旅客|火车票|车次/.test(raw),
-      isRide: /滴滴|出租车|网约车|出行人|打车|代驾/.test(raw),
-      isFlight: /航空运输电子客票行程单|电子行程单|航班|民航/.test(raw),
+      isTrain: isTrain,
+      isRide: isRide,
+      isFlight: isFlight,
       category: category,
       source: 'xml'
     };

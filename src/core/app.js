@@ -199,6 +199,7 @@
           '点击可预览原文件'].join('\n');
       } else {
         row.title = ['文件名：' + f.name,
+          '发票类型：' + (WCF.Extract && WCF.Extract.invoiceTypeLabel ? WCF.Extract.invoiceTypeLabel(rec0) : (rec0.invoiceType || '未识别')),
           '项目名称：' + (rec0.item || '—'),
           '税收分类：' + (rec0.taxCategory || '—'),
           '报销类别：' + (rec0.category || '—')]
@@ -271,6 +272,39 @@
     return importQueue;
   }
 
+  /* Pro/Ultra：已合并发票跳过（本机仅存不可逆指纹） */
+  function updateMergedCount() {
+    if (!WCF.FEATURES || !WCF.FEATURES.pro || !WCF.MergedLog) return;
+    var el = $('merged-count'), btn = $('btn-clear-merged');
+    if (!el) return;
+    var n = WCF.MergedLog.count();
+    el.textContent = String(n);
+    if (btn) {
+      btn.disabled = n === 0;
+      btn.title = n ? '清除本机保存的 ' + n + ' 条已合并发票指纹记录' : '本机暂无已合并发票记录';
+    }
+  }
+  function skipMergedFiles(list) {
+    var cb = $('skipMerged');
+    if (!WCF.FEATURES || !WCF.FEATURES.pro || !WCF.MergedLog || !cb || !cb.checked) return 0;
+    var skipped = list.filter(function (f) { return WCF.MergedLog.has(f.record, f.name, f.size); });
+    if (!skipped.length) return 0;
+    files = files.filter(function (f) { return skipped.indexOf(f) < 0; });
+    for (var i = list.length - 1; i >= 0; i--) if (skipped.indexOf(list[i]) >= 0) list.splice(i, 1);
+    var names = skipped.map(function (f) { return f.name; });
+    addError('已跳过 ' + skipped.length + ' 张之前合并打印过的发票：'
+      + names.slice(0, 5).join('、') + (names.length > 5 ? ' 等' : '')
+      + '（取消勾选「跳过已合并过的发票」可重新导入）');
+    return skipped.length;
+  }
+  function recordMergedFiles() {
+    if (!WCF.FEATURES || !WCF.FEATURES.pro || !WCF.MergedLog) return;
+    var items = files.filter(function (f) {
+      return /\.(pdf|png|jpe?g|webp|heic)$/i.test(f.name || '');
+    }).map(function (f) { return { record: f.record, name: f.name, size: f.size }; });
+    if (items.length && WCF.MergedLog.add(items)) updateMergedCount();
+  }
+
   async function handleFiles(incoming, e) {
     if (e !== epoch) return;
     var added = [];
@@ -300,6 +334,7 @@
     setStatus('正在识别 ' + added.length + ' 个文件…');
     var stats = await extractFiles(added, e);
     if (e !== epoch) return;
+    var skippedMerged = skipMergedFiles(added);
     var autoFiltered = assessBatch(added);
     recomputeDuplicates();
     renderList();
@@ -308,10 +343,14 @@
     var prefix = WCF.FEATURES.extract && stats
       ? '识别完成（用时 ' + (stats.elapsedMs / 1000).toFixed(1) + ' 秒）：'
       : '';
-    if (!files.length && autoFiltered) {
-      setStatus(prefix + '已自动排除 ' + autoFiltered + ' 个疑似非发票文件，未找到可拼版的发票');
+    if (!files.length && (autoFiltered || skippedMerged)) {
+      var bits = [];
+      if (skippedMerged) bits.push('已跳过 ' + skippedMerged + ' 张之前合并打印过的发票');
+      if (autoFiltered) bits.push('已自动排除 ' + autoFiltered + ' 个疑似非发票文件');
+      setStatus(prefix + bits.join('，') + '，未找到可拼版的发票');
     } else {
       setStatus(prefix + files.length + ' 个文件已就绪'
+        + (skippedMerged ? '（已跳过 ' + skippedMerged + ' 张已合并发票）' : '')
         + (autoFiltered ? '（已自动排除 ' + autoFiltered + ' 个疑似非发票）' : '')
         + ' · 下一步点「' + stepNo + ' 生成预览」');
     }
@@ -645,6 +684,7 @@
       if (e !== epoch) return null;
       clearReimburseResult();
       mergedBytes = bytes;
+      recordMergedFiles();
       setStatus('拼版完成 · ' + WCF.fmtSize(mergedBytes.length) + ' · 可下载 PDF / 直接打印');
       return mergedBytes;
     } catch (err) {
@@ -798,6 +838,7 @@
         reimburseOnlyBytes = sheet.bytes;
         reimburseMergedBytes = bytes;
         reimburseMeta = { templateName: sheet.templateName, invoiceCount: docs.length };
+        recordMergedFiles();
         showPreview(mergedBytes);
         showReimburseResult();
         focusPreview();
@@ -967,10 +1008,17 @@
     $('btn-selfcheck-close') && $('btn-selfcheck-close').addEventListener('click', function () {
       $('panel-selfcheck').hidden = true;
     });
+    $('btn-clear-merged') && $('btn-clear-merged').addEventListener('click', function () {
+      if (!WCF.MergedLog) return;
+      WCF.MergedLog.clear();
+      updateMergedCount();
+      setStatus('已清除本机保存的已合并发票记录');
+    });
     bindPreset();
     bindFinancial();
     bindOcr();
     renderList();
+    updateMergedCount();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

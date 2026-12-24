@@ -343,10 +343,31 @@
     return classify(text, null, null, parseItem(text).item);
   }
 
-  /* 文件名兜底：扫描件文本层可能乱码，但文件名常带发票代码_号码与业务类型。 */
+  /* 票种（专票/普票）：只看票面标题/票种字段；两种字样并存取更早出现的标题 */
+  function invoiceType(text, rec) {
+    rec = rec || {};
+    var s = stripCjkSpaces(String(text || ''));
+    var mS = s.match(/增值税(?:电子)?专用发票|电子发票[（(]\s*(?:增值税)?专用发票\s*[）)]|数电票?[（(](?:增值税)?专用发票[）)]|(?:发票类型|发票种类|票种|票据类型)[：:>\s]*(?:增值税)?(?:专用发票|专票)/);
+    var mG = s.match(/增值税(?:电子)?普通发票|电子发票[（(]\s*(?:增值税)?普通发票\s*[）)]|数电票?[（(](?:增值税)?普通发票[）)]|(?:发票类型|发票种类|票种|票据类型)[：:>\s]*(?:增值税)?(?:普通发票|普票)/);
+    if (mS && (!mG || mS.index <= mG.index)) return '增值税专用发票';
+    if (mG) return '增值税普通发票';
+    if (rec.isTrain || /铁路电子客票/.test(s)) return '铁路电子客票';
+    if (rec.isFlight || /航空运输电子客票行程单|电子行程单/.test(s)) return '航空运输电子客票行程单';
+    return '';
+  }
+  function invoiceTypeLabel(rec) {
+    rec = rec || {};
+    return rec.invoiceType || (rec.isTrain ? '铁路电子客票' : (rec.isFlight ? '航空运输电子客票行程单' : '未识别'));
+  }
+
+    /* 文件名兜底：扫描件文本层可能乱码，但文件名常带发票代码_号码与业务类型。 */
   function applyFilenameHints(rec, name) {
     rec = rec || {};
     var base = String(name || '');
+    if (!rec.invoiceType) {
+      if (/专票/.test(base)) rec.invoiceType = '增值税专用发票';
+      else if (/普票|普通发票/.test(base)) rec.invoiceType = '增值税普通发票';
+    }
     if (!rec.number) {
       var m = base.match(/(?:^|[^\d])(\d{20})(?=\D|$)/) ||
         base.match(/_(\d{8})(?=\D|$)/) ||
@@ -387,7 +408,7 @@
       isTrain: false, isRide: false, isFlight: false, category: CATEGORIES.OTHER,
       passenger: null, train: null, route: null, fare: null,
       flight: null, fuelFee: null, civilFund: null, tax: null, vin: null,
-      item: '', taxShorthand: '', taxCategory: ''
+      item: '', taxShorthand: '', taxCategory: '', invoiceType: ''
     };
     var m;
     out.amount = parseAmount(text);
@@ -430,6 +451,7 @@
         if (parts.length) out.amount = Number(parts.reduce(function (a, b) { return a + b; }, 0).toFixed(2));
       }
     }
+    out.invoiceType = invoiceType(text, out);
     if (!isTrain) {
       if (!partiesGrouped(text)) {
         if ((m = first(text, ['seller']))) out.seller = m[1];
@@ -516,6 +538,7 @@
     TAX_DETAIL_RULES: TAX_DETAIL_RULES, TAX_GOODS_RULES: TAX_GOODS_RULES,
     classifyTax: classifyTax,
     categoryOf: categoryOf, categoryLabel: categoryLabel,
+    invoiceType: invoiceType, invoiceTypeLabel: invoiceTypeLabel,
     categoryFromText: categoryFromText, applyFilenameHints: applyFilenameHints,
     assess: assess
   };
