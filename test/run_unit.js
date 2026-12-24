@@ -438,13 +438,13 @@ ok('csv fuel category', /加油发票/.test(ccat));
 ok('csv telecom category', /通讯费发票/.test(ccat));
 ok('csv shopping category', /办公采购发票/.test(ccat));
 
-// ---------- Importer 版本限制（单文件统一 20MB 安全上限 / 单批份数按档注入） ----------
-WCF.LIMITS = { maxFileBytes: 20 * 1024 * 1024, maxFileMB: 20, maxFiles: 20 };
-ok('importer lite 20MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 20 * 1024 * 1024 }) === null);
-ok('importer lite 20MB+1 rejected', /20MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 20 * 1024 * 1024 + 1 }) || ''));
-WCF.LIMITS = { maxFileBytes: 20 * 1024 * 1024, maxFileMB: 20, maxFiles: 300 };
-ok('importer pro 20MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 20 * 1024 * 1024 }) === null);
-ok('importer pro 20MB+1 rejected', /20MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 20 * 1024 * 1024 + 1 }) || ''));
+// ---------- Importer 版本限制（单文件按档 1/3/5/10MB / 单批份数按档注入） ----------
+WCF.LIMITS = { maxFileBytes: 1 * 1024 * 1024, maxFileMB: 1, maxFiles: 20 };
+ok('importer lite 1MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 1 * 1024 * 1024 }) === null);
+ok('importer lite 1MB+1 rejected', /1MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 1 * 1024 * 1024 + 1 }) || ''));
+WCF.LIMITS = { maxFileBytes: 5 * 1024 * 1024, maxFileMB: 5, maxFiles: 300 };
+ok('importer pro 5MB ok', WCF.Importer.validate({ name: 'a.pdf', size: 5 * 1024 * 1024 }) === null);
+ok('importer pro 5MB+1 rejected', /5MB/.test(WCF.Importer.validate({ name: 'a.pdf', size: 5 * 1024 * 1024 + 1 }) || ''));
 ok('importer bad ext', /不支持的格式/.test(WCF.Importer.validate({ name: 'a.exe', size: 10 }) || ''));
 /* 单批上限截断：假 DOM 走 attach 完整链路（已有 1 份，上限 2 → 再导 4 份只收 1） */
 WCF.LIMITS = { maxFileBytes: 2 * 1024 * 1024, maxFileMB: 2, maxFiles: 2 };

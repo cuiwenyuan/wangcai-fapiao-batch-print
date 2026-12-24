@@ -7,8 +7,8 @@ from datetime import datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDITS = ['lite', 'standard', 'pro', 'ultra']
 LIMITS = {'lite': 2*1024*1024, 'standard': 5*1024*1024, 'pro': 10*1024*1024, 'ultra': 2*1024*1024}
-# 版本限制（单文件统一安全上限 20MB / 单批份数按档）：与 build.pl %EDITIONS 的 limits 保持一致
-EDITION_LIMITS = {'lite': (20, 20), 'standard': (20, 100), 'pro': (20, 300), 'ultra': (20, 500)}
+# 版本限制（单文件按档 1/3/5/10MB / 单批份数按档）：与 build.pl %EDITIONS 的 limits 保持一致
+EDITION_LIMITS = {'lite': (1, 20), 'standard': (3, 100), 'pro': (5, 300), 'ultra': (10, 500)}
 # 各档允许的导入后缀（与 build.pl 的 accept 一致）：文件夹导入与文件选择均据此先行过滤
 EDITION_EXTS = {
     'lite': '.pdf',
@@ -146,7 +146,7 @@ for ed in EDITS:
     # 8. pdf-lib 内联（三版都有）
     ok(ed + ' pdf-lib inlined', 'PDFLib' in s or 'PDFDocument' in s)
 
-    # 9. 版本限制按档注入（单文件统一 20MB / 单批份数按档）
+    # 9. 版本限制按档注入（单文件 1/3/5/10MB / 单批份数按档）
     mb, files = EDITION_LIMITS[ed]
     ok(ed + ' edition limits injected',
        ('"maxFileBytes":%d' % (mb * 1024 * 1024)) in s
