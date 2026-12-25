@@ -193,6 +193,23 @@ const ride = WCF.Extract.parseText('电子发票（普通发票） 旅客运输�
 ok('didi not train', ride.isTrain === false);
 ok('didi is ride', ride.isRide === true, 'isRide=' + ride.isRide);
 ok('didi amount', ride.amount === 20.7, '' + ride.amount);
+/* 逐字加空格的旅客运输服务发票（用户反馈曹操出行 PDF）：数字与小数点同样逐字空格，
+   标签集中在前、值集中在后，且 20 位发票号与 2026 年日期紧连 */
+const glyphText = '电 子 发 票 （ 普 通 发 票 ） 旅 客 运 输 服 务 发 票 号 码 ： 开 票 日 期 ： '
+  + '购 买 方 信 息 销 售 方 信 息 名 称 ： 统 一 社 会 信 用 代 码 / 纳 税 人 识 别 号 ： '
+  + '出 行 人 价 税 合 计 （ 大 写 ） （ 小 写 ） 开 票 人 ： '
+  + '2 6 5 1 7 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 0 2 6 年 1 2 月 2 5 日 '
+  + '北 京 测 试 商 贸 有 限 公 司 9 1 1 1 0 4 0 0 M A 0 0 0 0 0 0 0 X '
+  + '成 都 出 行 科 技 有 限 公 司 9 1 5 1 0 1 0 0 M A 0 0 0 0 0 0 0 Y '
+  + '* 交 通 运 输 服 务 * 客 运 服 务 费 ¥ 1 4 . 3 4 ¥ 0 . 4 3 壹 拾 肆 圆 柒 角 柒 分 ¥ 1 4 . 7 7 张 三';
+const glyph = WCF.Extract.parseText(glyphText);
+ok('glyph spaced number', glyph.number === '26517000000000000001', glyph.number);
+ok('glyph spaced amount', glyph.amount === 14.77, '' + glyph.amount);
+ok('glyph spaced date', glyph.date === '2026-12-25', glyph.date);
+ok('glyph spaced seller & buyer',
+  glyph.seller === '成都出行科技有限公司' && glyph.buyer === '北京测试商贸有限公司',
+  glyph.seller + ' | ' + glyph.buyer);
+ok('glyph spaced invoice type', glyph.invoiceType === '增值税普通发票', glyph.invoiceType);
 ok('car-only train text', WCF.Extract.parseText('车次 G5 北京南 上海虹桥').isTrain === true);
 
 // 费用分类扩展：加油 / 通讯 / 购物 / 住宿 / 餐饮，购买方不得误导分类

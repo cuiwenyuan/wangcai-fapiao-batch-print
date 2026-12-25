@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旺财发票打印助手 · 三档版本真实界面方图（1:1 · 1000×1000）</title>
+<style>
+  :root{
+    --brand:#07C160; --deep:#047A3B; --mint:#BFF3D6; --ink:#141A17;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#EDEDED; color:#fff;
+    display:flex; flex-direction:column; align-items:center; gap:22px;
+    padding:24px 0 60px; -webkit-font-smoothing:antialiased;
+  }
+  .note{
+    background:#fff; color:#8A948F; font-size:13px; line-height:1.7;
+    padding:10px 18px; border-radius:999px; border:1px dashed #CFD8D3; text-align:center;
+  }
+  .tile{
+    width:500px; height:500px; position:relative; overflow:hidden;
+    background:linear-gradient(122deg,#07C160 0%,#06A852 46%,#047A3B 100%);
+    padding:28px 30px 22px; display:flex; flex-direction:column;
+  }
+  .deco{position:absolute; border-radius:50%; border:1px solid rgba(255,255,255,.09); pointer-events:none;}
+  .deco-a{width:330px; height:330px; right:-150px; top:-150px;}
+  .deco-b{width:240px; height:240px; right:-70px; bottom:-120px; background:rgba(255,255,255,.04);}
+  .glow{
+    position:absolute; width:380px; height:380px; right:-120px; top:-100px;
+    background:radial-gradient(circle,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 68%);
+    pointer-events:none;
+  }
+  .kicker{
+    align-self:flex-start; font-size:12px; letter-spacing:1.5px; font-weight:600;
+    color:#fff; background:rgba(255,255,255,.17); padding:6px 13px; border-radius:999px;
+    position:relative; z-index:2;
+  }
+  h2{font-size:33px; line-height:1.16; font-weight:900; letter-spacing:-.8px; margin:12px 0 0; position:relative; z-index:2;}
+  .points{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; position:relative; z-index:2;}
+  .points span{background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.3); border-radius:999px; padding:4px 10px; font-size:11px; font-weight:700;}
+  .shot{
+    flex:1; margin-top:11px; background:#fff; border-radius:8px;
+    border:1px solid rgba(255,255,255,.45); box-shadow:0 10px 22px rgba(0,0,0,.18);
+    overflow:hidden; position:relative; z-index:2;
+  }
+  .shot img{display:block; width:100%; height:auto;}
+  .shot .badge{
+    position:absolute; right:8px; top:8px; background:var(--deep); color:#fff;
+    font-size:9.5px; font-weight:800; padding:3px 8px; border-radius:999px;
+  }
+  .meta{
+    font-size:11.5px; font-weight:700; color:var(--mint);
+    margin-top:8px; position:relative; z-index:2;
+  }
+  .foot{
+    font-size:11.5px; font-weight:600; color:rgba(255,255,255,.92);
+    border-top:1px solid rgba(255,255,255,.28); padding-top:8px;
+    position:relative; z-index:2; margin-top:7px;
+  }
+  #t2,#t3{padding-top:24px;}
+  #t2 h2,#t3 h2{font-size:30px; margin-top:10px;}
+  #t2 .shot img,#t3 .shot img{width:96%; margin-left:2%;}
+</style>
+</head>
+<body>
+
+<div class="note">↓ 四张 1:1 方图（1000×1000），与已有 u01~u03 同风格，依次对应 u04 Lite / u05 Standard / u06 Pro / u07 Ultra；画面内为 v1.0.2026.1224 真实构建界面截图。</div>
+
+<!-- u04 Lite -->
+<section class="tile" id="t1">
+  <div class="deco deco-a"></div><div class="deco deco-b"></div><div class="glow"></div>
+  <span class="kicker">版本对比 ① · Lite 轻量版</span>
+  <h2>只做一件事<br>把发票拼到一张 A4</h2>
+  <div class="points"><span>2/3/4/6/10 合 1</span><span>自动裁边</span><span>裁剪线 / 编号</span><span>仅 PDF</span></div>
+  <div class="shot">
+    <img src="wechat-ultra-launch/ui/lite.png" alt="Lite 轻量版真实界面">
+    <span class="badge">真实界面截图</span>
+  </div>
+  <div class="meta">单文件 ≤ 1MB · 单批 20 份 · 打开即用</div>
+  <div class="foot">限时 ¥1（原价 ¥9.9）· 外发 0 · MIT 开源</div>
+</section>
+
+<!-- u05 Standard -->
+<section class="tile" id="t2">
+  <div class="deco deco-a"></div><div class="deco deco-b"></div><div class="glow"></div>
+  <span class="kicker">版本对比 ② · Standard 标准版</span>
+  <h2>认得出发票<br>也理得清账</h2>
+  <div class="points"><span>字段提取</span><span>批内查重</span><span>财务四表 Excel</span><span>数电票 XML</span></div>
+  <div class="shot">
+    <img src="wechat-ultra-launch/ui/standard.png" alt="Standard 标准版真实界面">
+    <span class="badge">真实界面截图</span>
+  </div>
+  <div class="meta">单文件 ≤ 3MB · 单批 100 份 · 含 Lite 全部能力</div>
+  <div class="foot">个人 ¥29 / 企业 ¥199 · 外发 0 · MIT 开源</div>
+</section>
+
+<!-- u06 Pro -->
+<section class="tile" id="t3">
+  <div class="deco deco-a"></div><div class="deco deco-b"></div><div class="glow"></div>
+  <span class="kicker">版本对比 ③ · Pro 完整版</span>
+  <h2>发票A4拼版之外<br>财务交付一步到位</h2>
+  <div class="points"><span>CSV / 财务四表</span><span>报销单</span><span>已合并自动跳过</span><span>HEIC</span></div>
+  <div class="shot">
+    <img src="wechat-ultra-launch/ui/pro.png" alt="Pro 完整版真实界面">
+    <span class="badge">真实界面截图</span>
+  </div>
+  <div class="meta">单文件 ≤ 5MB · 单批 300 份 · 含 Standard 全部能力</div>
+  <div class="foot">个人 ¥49 / 企业 ¥299 · 外发 0 · MIT 开源</div>
+</section>
+
+<!-- u07 Ultra -->
+<section class="tile" id="t4">
+  <div class="deco deco-a"></div><div class="deco deco-b"></div><div class="glow"></div>
+  <span class="kicker">版本对比 ④ · Ultra OCR版</span>
+  <h2>发票扫描件、发票<br>也能本地识别</h2>
+  <div class="points"><span>本地 OCR</span><span>OFD 字段识别</span><span>Pro 全能力</span></div>
+  <div class="shot">
+    <img src="wechat-ultra-launch/ui/ultra.png" alt="Ultra OCR版真实界面">
+    <span class="badge">真实界面截图</span>
+  </div>
+  <div class="meta">单文件 ≤ 10MB · 单批 500 份 · 主文件 0.78MB + 资源包 6.79MB</div>
+  <div class="foot">最高档 · 单独咨询购买 · 外发 0 · MIT 开源</div>
+</section>
+
+<script>
+(function(){
+  var m = location.search.match(/[?&]shot=(\d)/);
+  if(!m) return;
+  var n = m[1];
+  var note = document.querySelector('.note'); if(note) note.style.display='none';
+  document.querySelectorAll('.tile').forEach(function(el){
+    if(el.id !== 't'+n) el.style.display='none';
+  });
+  document.body.style.margin='0';
+  document.body.style.padding='0';
+  document.body.style.background='transparent';
+  document.body.style.display='block';
+})();
+</script>
+</body>
+</html>

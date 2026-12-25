@@ -20,20 +20,20 @@
 perl build.pl
 ```
 
-构建产物在 `dist/` 下（不入库，构建即生成）。**发版命名规则**：每次发版每档同时发布 2 份 HTML——带当日版本号后缀的归档版（`wangcai-fapiao-batch-print-<版本>-v1.0.<年>.<月日>.html`）与不带版本号后缀的固定最新版（`wangcai-fapiao-batch-print-<版本>.html`）；Ultra OCR 资源包文件名带当日版本号后缀（`wcf-ocr-pack-v1.0.<年>.<月日>.wcfpack`）。版本号取发版当天日期（构建时按当前日期动态生成，每天新版本不覆盖历史版本），当前为 `v1.0.2026.1224`；发版时 `build.pl` 会自动同步 `docs/landing/` 三份落地页的版本号（顶部 badge 与页脚），并由构建门禁校验三页版本号与当日构建版本一致；双击任一 HTML 即可用（`file://` 下可用）：
+构建产物在 `dist/` 下（不入库，构建即生成）。**发版命名规则**：每次发版每档同时发布 2 份 HTML——带当日版本号后缀的归档版（`wangcai-fapiao-batch-print-<版本>-v1.0.<年>.<月日>.html`）与不带版本号后缀的固定最新版（`wangcai-fapiao-batch-print-<版本>.html`）；Ultra OCR 资源包文件名带当日版本号后缀（`wcf-ocr-pack-v1.0.<年>.<月日>.wcfpack`）。版本号取发版当天日期（构建时按当前日期动态生成，每天新版本不覆盖历史版本），当前为 `v1.0.2026.1225`；发版时 `build.pl` 会自动同步 `docs/landing/` 三份落地页的版本号（顶部 badge 与页脚），并由构建门禁校验三页版本号与当日构建版本一致；双击任一 HTML 即可用（`file://` 下可用）：
 
 | 文件 | 版本 | 体积门禁 | 能力 |
 | --- | --- | --- | --- |
-| `wangcai-fapiao-batch-print-lite-v1.0.2026.1224.html` | Lite 轻量版 | < 2MB | PDF 拼版（2/3/4/6/10 合 1 + 自定义行列）、裁剪线/编号、打印/下载、CSP + 隐私自检（仅导入 `.pdf`） |
-| `wangcai-fapiao-batch-print-standard-v1.0.2026.1224.html` | Standard 标准版 | < 5MB | Lite + 信息提取（数电票、铁路/航空/网约车等票种字段、报税与报销双分类）、批内查重（仅内存）、报销单（仅下载报销单 PDF 或与发票合并预览/打印）、CSV/财务四表 Excel（含发票类型：增值税专用发票 / 普通发票列，CSV 明细含查重列）、数电票 XML 入账识别（导入 OFD 会提示另存 PDF 打印件；OFD 字段识别为 Ultra 专属）、图片入清单（标「图片·未校验」，非 OCR 不判内容）、「疑似非发票」特征提示（不阻断，支持一键移除或勾选导入后自动排除） |
-| `wangcai-fapiao-batch-print-pro-v1.0.2026.1224.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、已合并发票自动跳过（与查重共用同一指纹口径，仅存不可逆指纹，可一键清除；未勾选跳过时保留并标「已合并过」）、完整财务交付（导入 OFD 提示另存 PDF 打印件；OFD 字段识别为 Ultra 专属） |
-| `wangcai-fapiao-batch-print-ultra-v1.0.2026.1224.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件 / 单批上限最高（10MB / 500 份） |
+| `wangcai-fapiao-batch-print-lite-v1.0.2026.1225.html` | Lite 轻量版 | < 2MB | PDF 拼版（2/3/4/6/10 合 1 + 自定义行列）、裁剪线/编号、打印/下载、CSP + 隐私自检（仅导入 `.pdf`） |
+| `wangcai-fapiao-batch-print-standard-v1.0.2026.1225.html` | Standard 标准版 | < 5MB | Lite + 信息提取（数电票、铁路/航空/网约车等票种字段、报税与报销双分类）、批内查重（仅内存）、报销单（仅下载报销单 PDF 或与发票合并预览/打印）、CSV/财务四表 Excel（含发票类型：增值税专用发票 / 普通发票列，CSV 明细含查重列）、数电票 XML 入账识别（导入 OFD 会提示另存 PDF 打印件；OFD 字段识别为 Ultra 专属）、图片入清单（标「图片·未校验」，非 OCR 不判内容）、「疑似非发票」特征提示（不阻断，支持一键移除或勾选导入后自动排除） |
+| `wangcai-fapiao-batch-print-pro-v1.0.2026.1225.html` | Pro 完整版 | < 10MB | Standard + HEIC、一式两份、已合并发票自动跳过（与查重共用同一指纹口径，仅存不可逆指纹，可一键清除；未勾选跳过时保留并标「已合并过」）、完整财务交付（导入 OFD 提示另存 PDF 打印件；OFD 字段识别为 Ultra 专属） |
+| `wangcai-fapiao-batch-print-ultra-v1.0.2026.1225.html` | Ultra OCR版 | 主 HTML < 2MB + 独立 OCR 资源包 | Pro 全部能力 + OFD 字段识别 + 本地 OCR（图片 / 扫描 PDF / 图片型 OFD），零联网、零缓存；单文件 / 单批上限最高（10MB / 500 份） |
 
 > 每档同时另有不带版本号后缀的固定最新版：`wangcai-fapiao-batch-print-{lite,standard,pro,ultra}.html`，内容与上表对应带版本号文件逐字节一致。
 
 > 导入后缀白名单按版本生效，选择文件夹时先按后缀过滤（不支持的格式不进入清单，仅汇总提示一次）：Lite `.pdf`；Standard 增加 `.ofd/.xml/.jpg/.jpeg/.png/.webp`（`.ofd` 仅用于提示另存 PDF，字段识别为 Ultra 专属）；Pro/Ultra 再增加 `.heic`。无 OCR 版本（Standard/Pro）的图片仅按原图转 PDF 拼版并标注「图片·未校验」；Ultra 加载本地 OCR 资源包后进一步识别图片与扫描件内容，再参与疑似非发票判定。每次点击「选择文件夹」都会先在页内说明浏览器随后弹出的 Upload N files 确认（文件只在本机处理）；清单底部自动汇总已识别金额的合计；批量识别时显示当前文件与「第 x / N 个」进度，完成后保留「识别完成」与用时；点击清单中任意图片/PDF 行可在遮罩弹层内直接预览，Esc 或关闭按钮退出。单文件上限按档位为 1 / 3 / 5 / 10MB，单批份数为 20 / 100 / 300 / 500 份，版本差异同时体现在功能。CSV 与财务四表 Excel 的明细台账均含「发票类型」列（自动区分增值税专用发票与普通发票，铁路电子客票、航空行程单单独标注，无法判定时导出「未识别」）与「查重」列（重复 / 正常，口径一致）。查重按版本分层：Standard 仅做批内内存查重；Pro / Ultra 额外提供「跳过已合并过的发票」：拼版成功后在浏览器本机记录已合并发票的不可逆指纹（与查重同一 `number|amount` 指纹口径，不含票面内容，仅 `wcf.merged.v1` 键，可一键清除），下次再导入同一批发票时自动跳过并在提示区列出被跳过文件；如果刚拼版完清单里还留着同一张发票，再次选择时也会按同一指纹把清单中的旧副本一并移除，避免「提示已跳过」却仍可再次打印。取消勾选时不跳过，但列表该行标「已合并过」并在悬停提示历史记录。
 
-> 实际体积：Lite ≈ 0.63MB，Standard ≈ 0.69MB，Pro ≈ 0.69MB，Ultra 主 HTML ≈ 0.78MB + `wcf-ocr-pack-v1.0.2026.1224.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
+> 实际体积：Lite ≈ 0.63MB，Standard ≈ 0.69MB，Pro ≈ 0.69MB，Ultra 主 HTML ≈ 0.78MB + `wcf-ocr-pack-v1.0.2026.1225.wcfpack` ≈ 6.79MiB（均低于门禁上限）。OCR 包 v2 对 JS/Worker 条目做 gzip，Ultra 的 pdf.js 由包内按需注入。
 
 ## 三档部署
 
