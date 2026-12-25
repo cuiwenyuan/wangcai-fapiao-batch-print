@@ -75,7 +75,7 @@ perl build.pl
 
 ## GitHub Actions 自动发布（FTP）
 
-自动发布工作流位于**私有库** `WangCai.FaPiao.Batch.Printing.Private` 的 `.github/workflows/publish-ftp.yml`（公开库不放发布流程，避免重复发布与凭据暴露）。私有库 `private` 分支已入库构建好的 `dist/` 与 `docs/landing/`，每次推送到 `private` 分支即以 `TZ=Asia/Shanghai` 运行 `python3 test/verify_build.py` 门禁 → 在 `dist/` 生成 `SHA256SUMS.txt` → 通过 FTP(S) 分别上传 `dist/` 与 `docs/landing/` 到 Web 服务器；也可以到私有库 Actions 页面手动触发「Publish to Web Server via FTP」并勾选 `dry_run` 只检查连接与差异、不写入服务器。上传不清理远端目录，带版本号的归档产物与历史版本会长期保留。
+自动发布工作流位于**私有库** `WangCai.FaPiao.Batch.Printing.Private` 的 `.github/workflows/publish-ftp.yml`（公开库不放发布流程，避免重复发布与凭据暴露）。私有库 `private` 分支已入库构建好的 `dist/` 与 `docs/landing/`，每次推送到 `private` 分支即以 `TZ=Asia/Shanghai` 运行 `python3 test/verify_build.py` 门禁 → 在 `dist/` 生成 `SHA256SUMS.txt` → 通过 FTP(S) 将 `dist/` 与 `docs/landing/` 的文件**全部上传到 Web 服务器根目录 `/`**（如 `index.html` 与 `wangcai-fapiao-batch-print-lite.html` 同级）；也可以到私有库 Actions 页面手动触发「Publish to Web Server via FTP」并勾选 `dry_run` 只检查连接与差异、不写入服务器。上传不清理远端目录，带版本号的归档产物与历史版本会长期保留。
 
 启用前在**私有库** **Settings → Secrets and variables → Actions → New repository secret** 配置（凭据只存私有库 Secrets，绝不入库）：
 
@@ -86,8 +86,6 @@ perl build.pl
 | `FTP_PASSWORD` | 是 | FTP 密码（建议为专用于静态站点的受限账号） |
 | `FTP_PROTOCOL` | 否 | `ftps`（默认，加密）或 `ftp`（明文，不推荐） |
 | `FTP_PORT` | 否 | 默认 `21`；隐式 FTPS 通常为 `990` |
-| `FTP_DIST_DIR` | 否 | `dist/` 上传到的远端目录，默认 `/`，需以 `/` 结尾（如 `/downloads/`） |
-| `FTP_LANDING_DIR` | 否 | `docs/landing/` 上传到的远端目录，默认 `/`，需以 `/` 结尾 |
 
 > 若服务器只支持 SFTP/SSH（不支持 FTPS），把 `SamKirkland/FTP-Deploy-Action` 换成 SSH/SFTP 同步动作即可，其余构建与门禁步骤不变。服务器只托管静态文件；发票内容始终在浏览器内存处理，不经过服务器。
 
