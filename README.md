@@ -75,9 +75,9 @@ perl build.pl
 
 ## GitHub Actions 自动发布（FTP）
 
-`.github/workflows/publish-ftp.yml` 在每次推送到 `main` 时自动执行：以 `TZ=Asia/Shanghai` 运行 `perl build.pl` 生成当日四档产物（并同步三份 landing 的版本号）→ 运行 `python3 test/verify_build.py` 门禁 → 在 `dist/` 生成 `SHA256SUMS.txt` → 通过 FTP(S) 分别上传 `dist/` 与 `docs/landing/` 到 Web 服务器。也可以到 Actions 页面手动触发「Publish to Web Server via FTP」并勾选 `dry_run` 只检查连接与差异、不写入服务器。上传不清理远端目录，带版本号的归档产物与历史版本会长期保留。
+自动发布工作流位于**私有库** `WangCai.FaPiao.Batch.Printing.Private` 的 `.github/workflows/publish-ftp.yml`（公开库不放发布流程，避免重复发布与凭据暴露）。私有库 `private` 分支已入库构建好的 `dist/` 与 `docs/landing/`，每次推送到 `private` 分支即以 `TZ=Asia/Shanghai` 运行 `python3 test/verify_build.py` 门禁 → 在 `dist/` 生成 `SHA256SUMS.txt` → 通过 FTP(S) 分别上传 `dist/` 与 `docs/landing/` 到 Web 服务器；也可以到私有库 Actions 页面手动触发「Publish to Web Server via FTP」并勾选 `dry_run` 只检查连接与差异、不写入服务器。上传不清理远端目录，带版本号的归档产物与历史版本会长期保留。
 
-启用前在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 配置（凭据只存 Secrets，绝不入库）：
+启用前在**私有库** **Settings → Secrets and variables → Actions → New repository secret** 配置（凭据只存私有库 Secrets，绝不入库）：
 
 | Secret | 必填 | 说明 |
 | --- | --- | --- |
