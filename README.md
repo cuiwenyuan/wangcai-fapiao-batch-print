@@ -73,6 +73,24 @@ perl build.pl
 - 票据内容只在内存中处理，不写 localStorage / IndexedDB / Cookie，关闭即释放（Pro / Ultra 的「跳过已合并过的发票」仅在本机 localStorage 保存不可逆指纹 `wcf.merged.v1`，不含票面内容，可一键清除，不计入「票据落盘写入」）。该记录跟随浏览器本机存储，与 HTML 文件名、版本号无关：Chrome / Edge 下升级换名或放到其他目录打开仍可继续使用（同一浏览器同一来源共享）；换浏览器、切换用户配置、无痕模式或清除站点数据会清空；Firefox / Safari 对 `file://` 的存储隔离范围由浏览器自身决定。跳过提示以中性 info 样式显示（不按错误处理），全部被跳过时状态提示「已跳过 N 张已合并过的发票，无需重复打印」；点击「清除已合并记录」或再次导入时会自动清除残留的旧跳过提示。
 - 发布包附 SHA-256（见构建输出），可验证单文件未被篡改。
 
+## GitHub Actions 自动发布（FTP）
+
+`.github/workflows/publish-ftp.yml` 在每次推送到 `main` 时自动执行：以 `TZ=Asia/Shanghai` 运行 `perl build.pl` 生成当日四档产物（并同步三份 landing 的版本号）→ 运行 `python3 test/verify_build.py` 门禁 → 在 `dist/` 生成 `SHA256SUMS.txt` → 通过 FTP(S) 分别上传 `dist/` 与 `docs/landing/` 到 Web 服务器。也可以到 Actions 页面手动触发「Publish to Web Server via FTP」并勾选 `dry_run` 只检查连接与差异、不写入服务器。上传不清理远端目录，带版本号的归档产物与历史版本会长期保留。
+
+启用前在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 配置（凭据只存 Secrets，绝不入库）：
+
+| Secret | 必填 | 说明 |
+| --- | --- | --- |
+| `FTP_SERVER` | 是 | FTP 主机名，如 `ftp.example.com` |
+| `FTP_USERNAME` | 是 | FTP 用户名 |
+| `FTP_PASSWORD` | 是 | FTP 密码（建议为专用于静态站点的受限账号） |
+| `FTP_PROTOCOL` | 否 | `ftps`（默认，加密）或 `ftp`（明文，不推荐） |
+| `FTP_PORT` | 否 | 默认 `21`；隐式 FTPS 通常为 `990` |
+| `FTP_DIST_DIR` | 否 | `dist/` 上传到的远端目录，默认 `/`，需以 `/` 结尾（如 `/downloads/`） |
+| `FTP_LANDING_DIR` | 否 | `docs/landing/` 上传到的远端目录，默认 `/`，需以 `/` 结尾 |
+
+> 若服务器只支持 SFTP/SSH（不支持 FTPS），把 `SamKirkland/FTP-Deploy-Action` 换成 SSH/SFTP 同步动作即可，其余构建与门禁步骤不变。服务器只托管静态文件；发票内容始终在浏览器内存处理，不经过服务器。
+
 ## 构建与测试
 
 环境：Perl（构建）+ Python 3（校验）。库已内联在 `.build/vendor/`，**无需 Node/npm 即可构建**。
